@@ -21,7 +21,7 @@ progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;
 <small>CHRISTCHURCH  /  AOTEAROA NZ</small><h1>Household readiness</h1><p id="score"></p>
 <button class="primary" onclick="show(2)">Open checklist →</button><button onclick="show(4)">Check in</button></div>
 <div class="row"><h2>NZ bulletins</h2><button onclick="show(1)">All sources →</button></div><article id="brief">Checking sources…</article>
-<h2>What’s happening?</h2><div id="guide"></div>
+<h2>Canterbury map</h2><article><p>Download the regional street map for offline use.</p><a href="map.html">Open map</a></article><h2>What’s happening?</h2><div id="guide"></div>
 <details><summary>Install, share &amp; update</summary><p>Android Chrome ⋮ → Add to Home screen. On iPhone use Safari → Share → Add to Home Screen. Open the installed app online once before filling it out. Reopen online for updates.</p><p id="offline">Offline copy pending</p><button onclick="share(location.origin+location.pathname)">Share site only</button> <button onclick="location.reload()">Reload</button></details>
 </section>
 <section hidden id="alerts"><div class="row"><h1>NZ bulletins</h1><button onclick="refresh()">Refresh</button></div>
@@ -32,7 +32,7 @@ progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;
 <article><label>People at home<input type="number" min="1" max="99" id="people"></label><b id="water"></b><small>Three-day household storage minimum. Allow extra for pets and individual needs.</small></article>
 <div id="tasks"></div><form id="add"><input required placeholder="Custom supply or task" aria-label="Extra task" maxlength="120"><button>Add item</button></form></section>
 <section hidden id="plan"><h1>Household plan</h1><p>Agree on this together. Keep a paper copy somewhere accessible.</p><article id="fields"></article><button onclick="print()">Print household details</button> <button id="sharePlan">Share written plan</button></section>
-<section hidden id="contacts"><h1>My people</h1><p>Choose a person to call or text. Review the message before sending.</p><div id="list"></div>
+<section hidden id="contacts"><h1>My people</h1><a href="map.html">Open Canterbury map with family pins</a><p>Choose a person to call or text. Review the message before sending.</p><div id="list"></div>
 <form id="person"><label>Name or role<input required maxlength="60"></label><label>Phone incl. area code<input type="tel" maxlength="25" placeholder="03 123 4567 or 021…"></label><label>Street address<input maxlength="120" placeholder="Street and unit"></label><label>Suburb<input maxlength="80"></label><label>City<input maxlength="80" placeholder="Christchurch"></label><label>Postcode<input maxlength="12"></label><label>Country<input maxlength="60" placeholder="New Zealand"></label><label>Latitude (optional)<input type="number" step="any" min="-90" max="90"></label><label>Longitude (optional)<input type="number" step="any" min="-180" max="180"></label><button>Save contact</button> <button type="reset">Cancel</button></form>
 <article><h2>People map</h2><p>Enter coordinates to show private pins on a local map. Coordinates can be copied from a map you already use.</p><button id="mapGo">Show pins</button><div id="mapResult" role="status"></div></article>
 <h2>Essential numbers</h2><div class="links"><a href="tel:111">Police, fire, ambulance · 111</a><a href="tel:08003639898">Orion faults · 0800 363 9898</a></div></section>
