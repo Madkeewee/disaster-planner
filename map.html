@@ -10,9 +10,11 @@ const X=81,Y=111,origin=[172.63,-43.455]
 let roads=[],cx=origin[0]*X,cy=-origin[1]*Y,scale=1,w=1,h=1,gps=null
 let towns=[['Rangiora',172.595,-43.304],['Woodend',172.665,-43.291],['Kaiapoi',172.656,-43.383],['Christchurch',172.636,-43.532],['Riccarton',172.603,-43.532],['Belfast',172.612,-43.456],['Rolleston',172.382,-43.59],['Lincoln',172.487,-43.646]]
 const px=lon=>w/2+(lon*X-cx)*scale,py=lat=>h/2+(-lat*Y-cy)*scale
-function draw(){
+let frame=0;function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})}
+function paint(){
  ctx.clearRect(0,0,w,h);ctx.fillStyle='#ecf0df';ctx.fillRect(0,0,w,h)
- for(let [type,name,coords] of roads){
+ for(let [type,name,coords,bounds] of roads){
+ if(bounds && (px(bounds[2])<0||px(bounds[0])>w||py(bounds[3])>h||py(bounds[1])<0))continue
  let major=['motorway','trunk','primary','secondary','motorway_link','trunk_link','primary_link'].includes(type)
  if(scale<4&&!major&&type!=='tertiary')continue
  if(scale<14&&['footway','path','service','steps','cycleway','track'].includes(type))continue
@@ -42,7 +44,7 @@ canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let old=pointers.g
 canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);dist=0}
 canvas.onwheel=e=>{e.preventDefault();let r=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.3:1/1.3,e.clientX-r.left,e.clientY-r.top)}
 document.getElementById('gps').onclick=()=>{if(!navigator.geolocation)return;status.textContent='Requesting location…';navigator.geolocation.getCurrentPosition(p=>{gps=[p.coords.longitude,p.coords.latitude];cx=gps[0]*X;cy=-gps[1]*Y;scale=Math.max(scale,40);draw();status.textContent='GPS position shown.'},()=>status.textContent='Location unavailable or permission denied.',{timeout:15000})}
-async function load(){try{let c=await caches.open('harbour-map-v1'),r=await c.match('./canterbury-roads.json')||await fetch('./canterbury-roads.json');if(!r.ok)throw Error();let data=await r.json();roads=data.roads;status.textContent='Map loaded · '+roads.length+' roads';draw()}catch{status.textContent='Map unavailable. Connect to download the regional data.'}}
+async function load(){try{let c=await caches.open('harbour-map-v1'),r=await c.match('./canterbury-roads.json')||await fetch('./canterbury-roads.json');if(!r.ok)throw Error();let data=await r.json();roads=data.roads.map(r=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(let [x,y] of r[2]){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}r.push([a,b,c,d]);return r});status.textContent='Map loaded · '+roads.length+' roads';draw()}catch{status.textContent='Map unavailable. Connect to download the regional data.'}}
 document.getElementById('download').onclick=async()=>{try{let c=await caches.open('harbour-map-v1');await c.addAll(['./map.html','./canterbury-roads.json']);status.textContent='Offline map saved on this device.'}catch{status.textContent='Download failed. Check your connection and storage.'}}
 window.addEventListener('resize',resize);resize();load()
 </script></html>
