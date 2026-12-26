@@ -13,6 +13,7 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,7
 input,textarea{font:inherit;background:#f6f9f8;border:1px solid #bccfcb;border-radius:10px;padding:11px;width:100%;margin:5px 0 14px}input[type=checkbox]{accent-color:#126755;width:22px;height:22px;flex:none;margin:0}.task{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid #e1eae7;font-weight:500}.task:has(:checked){color:#5c7572;text-decoration:line-through}
 progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;padding:12px;border-radius:12px;margin-bottom:12px}li{margin:10px 0}ul{padding-left:20px}.links a{display:flex;justify-content:space-between;margin:6px 0}.links a:after{content:'↗'}#toast:not(:empty){position:fixed;top:8px;left:5%;width:90%;padding:14px;z-index:4;background:#fff0d2;border-radius:14px}
 @media print{nav,button,header,#toast{display:none}section[hidden]{display:block}#home,#alerts{display:none!important}article{break-inside:avoid}textarea{height:auto;field-sizing:content}}
+#contactEditor form{border:0;padding:14px 0 0;margin:0;border-radius:0}#contactEditor form>button{margin-top:4px}#contactEditor form details{padding:12px;margin-bottom:12px}#contactEditor summary{color:#106153}#list .contact-card>div{padding-top:6px}#list .contact-card p{margin:5px 0 10px}#list .contact-card button,#list .contact-card a{margin-top:5px}
 </style>
 <header><img src="icon.svg" alt="">Harbour<a href="tel:111">Emergency 111</a></header>
 <div id="toast" role="status"></div><div id="storage"></div>
@@ -32,8 +33,8 @@ progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;
 <article><label>People at home<input type="number" min="1" max="99" id="people"></label><b id="water"></b><small>Three-day household storage minimum. Allow extra for pets and individual needs.</small></article>
 <div id="tasks"></div><form id="add"><input required placeholder="Custom supply or task" aria-label="Extra task" maxlength="120"><button>Add item</button></form></section>
 <section hidden id="plan"><h1>Household plan</h1><p>Agree on this together. Keep a paper copy somewhere accessible.</p><article id="fields"></article><button onclick="print()">Print household details</button> <button id="sharePlan">Share written plan</button></section>
-<section hidden id="contacts"><h1>My people</h1><p>Choose a person to call or text. Review the message before sending.</p><article><label>Choose a person<select id="personPicker" style="display:block;width:100%;padding:12px;margin:8px 0;border:1px solid #bccfcb;border-radius:10px;font:inherit"></select></label><div id="list"></div></article>
-<form id="person"><label>Person’s name<input required maxlength="60"></label><label>Phone incl. area code<input type="tel" maxlength="25" placeholder="03 123 4567 or 021…"></label><label>Street address<input maxlength="120" placeholder="Street and unit"></label><label>Suburb<input maxlength="80"></label><label>City<input maxlength="80" placeholder="Christchurch"></label><label>Postcode<input maxlength="12"></label><label>Country<input maxlength="60" placeholder="New Zealand"></label><details><summary>Map coordinates (optional)</summary><label>Latitude (optional)<input type="number" step="any" min="-90" max="90"></label><label>Longitude (optional)<input type="number" step="any" min="-180" max="180"></label></details><button>Save contact</button> <button type="reset">Cancel</button> <button type="button" onclick="if(editing>=0)removePerson(editing);else alert('Choose a saved person first.')">Remove person</button></form>
+<section hidden id="contacts"><h1>My people</h1><div id="list"></div>
+<details id="contactEditor"><summary id="contactEditorTitle">Add contacts</summary><form id="person"><label>Person’s name<input required maxlength="60"></label><label>Phone incl. area code<input type="tel" maxlength="25" placeholder="03 123 4567 or 021…"></label><label>Street address<input maxlength="120" placeholder="Street and unit"></label><label>Suburb<input maxlength="80"></label><label>City<input maxlength="80" placeholder="Christchurch"></label><label>Postcode<input maxlength="12"></label><label>Country<input maxlength="60" placeholder="New Zealand"></label><details><summary>Map coordinates (optional)</summary><label>Latitude (optional)<input type="number" step="any" min="-90" max="90"></label><label>Longitude (optional)<input type="number" step="any" min="-180" max="180"></label></details><button type="submit" class="primary">Save contact</button> <button type="reset">Cancel</button></form></details>
 <article><h2>Canterbury offline map</h2><p>Saved family pins appear on the Canterbury map. Download the map for offline use.</p><iframe title="Canterbury family street map" src="map.html?embed=people" style="width:100%;height:70vh;border:1px solid #dae5e2;border-radius:12px"></iframe><a href="map.html">Open full-screen map</a></article>
 <h2>Essential numbers</h2><div class="links"><a href="tel:111">Police, fire, ambulance · 111</a><a href="tel:08003639898">Orion faults · 0800 363 9898</a></div></section>
 <small style="margin-top:20px">Private entries stay in this browser unless you share them. Clearing site data can erase them. Avoid passwords, account numbers and sensitive records.</small><nav></nav>
@@ -94,21 +95,27 @@ kit()
 const fields=['Meeting place close to home','Backup place outside the area','Walking routes and hazards to avoid','Who can give us a lift?','Out-of-town contact and check-in times','Who checks on people and pets?','Grab bag and radio locations','Power, medicines and backup care arrangements','Next practice and supply review']
 for(let t of fields){let l=document.createElement('label'),x=document.createElement('textarea');x.rows=2;x.value=data.notes[t]||'';x.oninput=()=>{data.notes[t]=x.value;save()};l.append(t,x);$('fields').append(l)}
 $('sharePlan').onclick=()=>{let s=fields.filter(t=>data.notes[t]).map(t=>t+' — '+data.notes[t]).join('\n');if(!s)return alert('Fill in your plan first.');if(confirm('Share these private details only with trusted people?\n\n'+s))share(s)}
-let form=$('person')
+let form=$('person'),editor=$('contactEditor'),editorTitle=$('contactEditorTitle')
 const addressParts=parts=>parts.filter(Boolean).join(', ')
 function contacts(){
- let picker=$('personPicker');picker.replaceChildren()
- let add=document.createElement('option');add.value='new';add.textContent='＋ Add new person';picker.append(add)
- data.names.forEach(([n],i)=>{let o=document.createElement('option');o.value=String(i);o.textContent=n;picker.append(o)})
- picker.value='new';$('list').replaceChildren();save()
+ let list=$('list');list.replaceChildren()
+ data.names.forEach(([n,p='',...addr],i)=>{
+  let card=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div')
+  card.className='contact-card';title.textContent=n;card.append(title)
+  let tel=String(p||'').replace(/[^+0-9]/g,''),address=addressParts(addr.slice(0,5))
+  body.innerHTML='<p>'+esc(p||'No phone number')+'</p>'+(address?'<p>'+esc(address)+'</p>':'')+(tel?'<a href="tel:'+tel+'">Call</a> <a href="sms:'+tel+'?body=I%20am%20safe.%20Are%20you%20OK%3F">I’m safe</a> <a href="sms:'+tel+'">Text</a> ':'')+'<button onclick="edit('+i+')">Edit</button> <button onclick="removePerson('+i+')">Remove</button>'
+  card.append(body);list.append(card)
+ })
+ save()
 }
-$('personPicker').onchange=e=>{
- if(e.target.value==='new'){form.reset();editing=-1;form.elements[0].focus();return}
- edit(Number(e.target.value))
+function edit(i){
+ editing=i;editorTitle.textContent='Edit contact';editor.open=true
+ Array.from(form.elements).slice(0,9).forEach((el,j)=>el.value=data.names[i][j]||'')
+ form.elements[0].focus()
 }
-function edit(i){editing=i;$("personPicker").value=String(i);Array.from(form.elements).slice(0,9).forEach((el,j)=>el.value=data.names[i][j]||'');form.elements[0].focus()}
 function removePerson(i){if(confirm('Remove this contact?')){data.names.splice(i,1);form.reset();contacts()}}
-form.onreset=()=>{editing=-1;$('personPicker').value='new'}
+form.onreset=()=>{editing=-1;editorTitle.textContent='Add contacts';editor.open=false;form.querySelector('details').open=false}
+editor.addEventListener('toggle',()=>{if(!editor.open&&editing>=0){form.reset()}})
 form.onsubmit=e=>{e.preventDefault();let v=Array.from(form.elements).slice(0,9).map(el=>el.value.trim());if(!v[0]||(v[1]&&!/^\+?\d{3,16}$/.test(v[1].replace(/[ ()-]/g,''))))return alert('Check the phone number including area code.');data.names[editing<0?data.names.length:editing]=v;form.reset();contacts()}
 contacts()
 const sites={'Civil Defence':'www.civildefence.govt.nz/','MetService':'www.metservice.com/warnings/home','NCSC':'www.ncsc.govt.nz/alerts/','GeoNet':'www.geonet.org.nz/earthquake','Canterbury Civil Defence':'www.cdemcanterbury.govt.nz/','Christchurch City Council':'ccc.govt.nz/','Orion power outages':'www.oriongroup.co.nz/outages-and-support/outages','NZTA roads':'journeys.nzta.govt.nz/','Own Your Online':'www.ownyouronline.govt.nz/','NZSIS':'www.nzsis.govt.nz/','RNZ news':'www.rnz.co.nz/news','Get Ready supplies':'getready.govt.nz/prepared/household/supplies'}
