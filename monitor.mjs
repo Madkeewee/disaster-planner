@@ -8,13 +8,13 @@ const clean=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]+>/g,
 const sources=[
 ['Civil Defence','https://alerthub.civildefence.govt.nz/rss/pwp'],
 ['MetService','https://alerts.metservice.com/cap/rss'],
-['NCSC','https://www.ncsc.govt.nz/alerts/'],
+['NCSC','https://www.ncsc.govt.nz/'],
 ['GeoNet','https://api.geonet.org.nz/quake?MMI=3']]
 const changes=[]
 const groups=await Promise.all(sources.map(async ([name,url])=>{
  const prev=old.groups?.find(g=>g.name===name)
  try{
- let res=await fetch(url,{signal:AbortSignal.timeout(18000)})
+ let res=await fetch(url,{headers:{"User-Agent":"Mozilla/5.0 (compatible; HarbourNZ/1.0; +https://github.com/Madkeewee/disaster-planner)"},signal:AbortSignal.timeout(18000)})
  if(!res.ok)throw Error(res.status)
  let s=await res.text(),items=[]
  if(name==='GeoNet'){
@@ -39,9 +39,9 @@ const groups=await Promise.all(sources.map(async ([name,url])=>{
  }}
  console.log(name,items.length)
  const seen=new Set(prev?.seen||[])
- if(prev?.ok)for(let i of items)if(!seen.has(i.id)&&i.notify!==false)changes.push(name)
+ if(prev?.seen?.length||prev?.ok)for(let i of items)if(!seen.has(i.id)&&i.notify!==false)changes.push(name)
  return {name,items,ok:true,seen:[...new Set([...items.map(i=>i.id),...seen])].slice(0,300)}
- }catch(e){console.log(name,String(e));return {name,ok:false,items:[],seen:prev?.seen||[]}}
+ }catch(e){console.log(name,String(e));return {name,ok:false,reason:String(e).slice(0,80),items:[],seen:prev?.seen||[]}}
 }))
 const data=JSON.stringify({time:new Date(),groups})
 const args=old.time?['-f','sha='+gh('api',path,'--jq','.sha').trim()]:[]
