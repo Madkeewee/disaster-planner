@@ -51,7 +51,48 @@ const groups=await Promise.all(sources.map(async ([name,url,region='nz'])=>{
  return {name,region,items,ok:true,seen:[...new Set([...items.map(i=>i.id),...seen])].slice(0,300)}
  }catch(e){console.log(name,String(e));return {name,region,ok:false,reason:String(e).slice(0,80),items:[],seen:prev?.seen||[]}}
 }))
-const data=JSON.stringify({time:new Date(),groups})
+
+// Public carrier-published notices; only report successful, validated responses.
+// These endpoints are used by provider public status pages, but may change without notice.
+async function carrierFetch(url,options={}){
+ let r=await fetch(url,{...options,signal:AbortSignal.timeout(12000),headers:{accept:'application/json',...(options.headers||{})}})
+ if(!r.ok)throw Error('HTTP '+r.status)
+ return r.json()
+}
+function publishedItems(items){
+ if(!Array.isArray(items)||items.some(v=>!v||typeof v!=='object'||Array.isArray(v)))throw Error('Unexpected notice format')
+ let publicText=v=>typeof v==='string'?clean(v):''
+ let summaries=items.slice(0,12).map(v=>{
+  let area=publicText(v.location)||publicText(v.area)||publicText(v.suburb)||publicText(v.region)||publicText(v.title)||publicText(v.name)
+  if(!area&&Array.isArray(v.locations))area=v.locations.map(p=>publicText(p)||publicText(p?.name)||publicText(p?.location)).filter(Boolean).slice(0,4).join(', ')
+  let status=publicText(v.status)||publicText(v.outageType)||publicText(v.type)
+  let description=publicText(v.description)||publicText(v.summary)||publicText(v.message)
+  return {area,status,description}
+ }).filter(v=>v.area||v.status||v.description)
+ return {count:items.length,summaries}
+}
+async function checkCarrier(id){
+ try{
+  let items
+  if(id==='one-nz'){
+   let config=await carrierFetch('https://one.nz/getconfigvalues/outage-config.json')
+   let entry=Object.entries(config||{}).find(([k,v])=>/mobile/i.test(k)&&typeof v==='string'&&/^[0-9a-f-]{30,}$/i.test(v))
+   if(!entry)throw Error('Mobile configuration not found')
+   const query='{ outage:vodafonenz_networkoutage_NetworkOutageView(id:"'+entry[1]+'") { name outageType items { ... on vodafonenz_networkoutage_NetworkOutageItemView { description location locations status } } } }'
+   let data=await carrierFetch('https://api.public.one.nz/vf/public/brightspot-delivery-graphql-rest/delivery/graphql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query})})
+   if(data.errors?.length||!Array.isArray(data.data?.outage?.items))throw Error('Mobile notices not available')
+   items=data.data.outage.items
+  }else{
+   items=await carrierFetch('https://api.2degrees.nz/outages/publishedOutages')
+  }
+  let result=publishedItems(items)
+  console.log(id,'published notices',result.count,'format keys:',Object.keys(items[0]||{}).join(', '))
+  return {id,ok:true,checkedAt:new Date().toISOString(),...result}
+ }catch(e){console.log(id,'unavailable:',String(e));return {id,ok:false,checkedAt:new Date().toISOString()}}
+}
+const carriers=await Promise.all(['one-nz','2degrees'].map(checkCarrier))
+
+const data=JSON.stringify({time:new Date(),groups,carriers})
 const args=old.time?['-f','sha='+gh('api',path,'--jq','.sha').trim()]:[]
 gh('api',path,'-X','PUT','-f','message=Refresh public NZ and Queensland bulletins','-f','content='+Buffer.from(data).toString('base64'),...args)
 for(let [region,issue,label] of [['nz','1','New Zealand'],['qld','2','Queensland']])if(changes[region].length)gh('issue','comment',issue,'--body',label+' bulletin activity from '+[...new Set(changes[region])].join(', ')+'. [Check the planner and official sources](https://madkeewee.github.io/disaster-planner/). Updates can include cancellations. This is an automated notice.')
