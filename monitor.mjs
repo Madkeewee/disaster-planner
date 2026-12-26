@@ -9,9 +9,14 @@ const sources=[
 ['Civil Defence','https://alerthub.civildefence.govt.nz/rss/pwp'],
 ['MetService','https://alerts.metservice.com/cap/rss'],
 ['NCSC','https://www.ncsc.govt.nz/'],
-['GeoNet','https://api.geonet.org.nz/quake?MMI=3']]
-const changes=[]
-const groups=await Promise.all(sources.map(async ([name,url])=>{
+['GeoNet','https://api.geonet.org.nz/quake?MMI=3'],
+['Queensland Emergency Alerts','https://publiccontent-qld-alerts.s3.ap-southeast-2.amazonaws.com/content/Feeds/QLDEmergencyAlerts/QLDEmergencyAlerts.xml','qld'],
+['Queensland Fire Department','https://publiccontent-gis-psba-qld-gov-au.s3.amazonaws.com/content/Feeds/BushfireCurrentIncidents/bushfireAlert.xml','qld'],
+['Bureau of Meteorology','https://www.bom.gov.au/fwo/IDZ00056.warnings_qld.xml','qld']]
+const changes={nz:[],qld:[]}
+const xmlText=s=>String(s||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&amp;/g,'&').replace(/&quot;/g,'"').trim()
+function officialLink(raw){try{let u=new URL(xmlText(raw));if(!['http:','https:'].includes(u.protocol)||u.username||u.password)return '';let host=u.hostname.toLowerCase();if(!/(^|\.)(bom\.gov\.au|qld\.gov\.au|govt\.nz|geonet\.org\.nz|metservice\.com)$/.test(host))return '';u.protocol='https:';return u.href}catch{return ''}}
+const groups=await Promise.all(sources.map(async ([name,url,region='nz'])=>{
  const prev=old.groups?.find(g=>g.name===name)
  try{
  let res=await fetch(url,{headers:{"User-Agent":"Mozilla/5.0 (compatible; HarbourNZ/1.0; +https://github.com/Madkeewee/disaster-planner)"},signal:AbortSignal.timeout(18000)})
@@ -33,17 +38,20 @@ const groups=await Promise.all(sources.map(async ([name,url])=>{
  if(!/<\/(rss|feed)>/i.test(s))throw Error('Feed format')
  for(let m of s.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)){
  let field=k=>clean(m[2].match(new RegExp('<'+k+'[^>]*>([\\s\\S]*?)</'+k+'>','i'))?.[1]||'')
- let title=field('title'),date=field('pubDate')||field('updated')
+ let title=field('title'),date=field('pubDate')||field('updated')||field('published')
  if(!title)throw Error('Missing title')
- items.push({title,date,id:field('guid')||field('id')||title+date,notify:!/\b(test|exercise|no current|no active)\b/i.test(title)})
+ let rawLink=m[2].match(/<link\b[^>]*>([\s\S]*?)<\/link>/i)?.[1]||m[2].match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1]||''
+ let article=officialLink(rawLink)
+ if(name==='Bureau of Meteorology'&&!article)throw Error('Missing official Bureau article link')
+ items.push({title,date,id:field('guid')||field('id')||title+date,...(article?{url:article}:{}),notify:!/\b(test|exercise|no current|no active)\b/i.test(title)})
  }}
  console.log(name,items.length)
  const seen=new Set(prev?.seen||[])
- if(prev?.seen?.length||prev?.ok)for(let i of items)if(!seen.has(i.id)&&i.notify!==false)changes.push(name)
- return {name,items,ok:true,seen:[...new Set([...items.map(i=>i.id),...seen])].slice(0,300)}
- }catch(e){console.log(name,String(e));return {name,ok:false,reason:String(e).slice(0,80),items:[],seen:prev?.seen||[]}}
+ if(prev?.seen?.length||prev?.ok)for(let i of items)if(!seen.has(i.id)&&i.notify!==false)changes[region].push(name)
+ return {name,region,items,ok:true,seen:[...new Set([...items.map(i=>i.id),...seen])].slice(0,300)}
+ }catch(e){console.log(name,String(e));return {name,region,ok:false,reason:String(e).slice(0,80),items:[],seen:prev?.seen||[]}}
 }))
 const data=JSON.stringify({time:new Date(),groups})
 const args=old.time?['-f','sha='+gh('api',path,'--jq','.sha').trim()]:[]
-gh('api',path,'-X','PUT','-f','message=Refresh public NZ bulletins','-f','content='+Buffer.from(data).toString('base64'),...args)
-if(changes.length)gh('issue','comment','1','--body','New bulletin activity from '+[...new Set(changes)].join(', ')+'. [Check the planner and official sources](https://madkeewee.github.io/disaster-planner/). Updates can include cancellations. This is an automated notice.')
+gh('api',path,'-X','PUT','-f','message=Refresh public NZ and Queensland bulletins','-f','content='+Buffer.from(data).toString('base64'),...args)
+for(let [region,issue,label] of [['nz','1','New Zealand'],['qld','2','Queensland']])if(changes[region].length)gh('issue','comment',issue,'--body',label+' bulletin activity from '+[...new Set(changes[region])].join(', ')+'. [Check the planner and official sources](https://madkeewee.github.io/disaster-planner/). Updates can include cancellations. This is an automated notice.')
