@@ -27,7 +27,7 @@ progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;
 <section hidden id="alerts"><div class="row"><h1>NZ bulletins</h1><button onclick="refresh()">Refresh</button></div>
 <p>Reports can include past events, tests and cancellations. Open the source for current instructions. Missing reports never mean all clear.</p>
 <details><summary>Get phone notifications</summary><p>Sign in to GitHub, open the thread below and select Subscribe. Enable email for subscribed activity in GitHub settings and phone alerts in your mail app. The thread is public. Keep family details out.</p><p>New Civil Defence, weather and NCSC entries and selected M5+ quakes may trigger notices. Checks target every 15 minutes and can be delayed or missed. No direct web push. Keep official alerts enabled.</p><div class="links"><a href="https://github.com/Madkeewee/disaster-planner/issues/1">Subscribe on GitHub</a><a href="https://github.com/settings/notifications">Notification settings</a><a href="https://www.geonet.org.nz/contact">GeoNet phone app</a></div></details>
-<div id="feeds"></div><h2>Check directly</h2><div class="links" id="links"></div></section>
+<details open><summary>My notification preferences</summary><p>Saved on this device. These control new-report notices while Harbour is open. Background push is not connected yet.</p><label class="task"><input type="checkbox" id="mute">Mute all notices</label><div id="prefs"></div></details><div id="feeds"></div><h2>Check directly</h2><div class="links" id="links"></div></section>
 <section hidden id="kit"><h1>My checklist</h1><p id="total"></p><progress id="meter"></progress>
 <article><label>People at home<input type="number" min="1" max="99" id="people"></label><b id="water"></b><small>Three-day household storage minimum. Allow extra for pets and individual needs.</small></article>
 <div id="tasks"></div><form id="add"><input required placeholder="Custom supply or task" aria-label="Extra task" maxlength="120"><button>Add item</button></form></section>
@@ -126,6 +126,19 @@ const sites={'Civil Defence':'www.civildefence.govt.nz/','MetService':'www.metse
 function link(k){return '<a target="_blank" rel="noopener" href="https://'+sites[k]+'">'+k+'</a>'}
 $('links').innerHTML=Object.keys(sites).map(link).join('')
 const fmt=d=>new Date(d).toLocaleString('en-NZ',{timeZone:'Pacific/Auckland',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
+const categories=['Civil Defence','MetService','NCSC','GeoNet']
+let prefs={mute:false,enabled:Object.fromEntries(categories.map(k=>[k,true]))}
+try{let p=JSON.parse(localStorage.harbourPrefs||'null');if(p)prefs=p}catch{}
+function savePrefs(){try{localStorage.harbourPrefs=JSON.stringify(prefs)}catch{}}
+$('mute').checked=prefs.mute
+$('mute').onchange=e=>{prefs.mute=e.target.checked;savePrefs();prefsUI()}
+function prefsUI(){
+ $('prefs').replaceChildren()
+ for(let k of categories){let l=document.createElement('label'),c=document.createElement('input');l.className='task';c.type='checkbox';c.checked=!!prefs.enabled[k];c.disabled=prefs.mute;c.onchange=()=>{prefs.enabled[k]=c.checked;savePrefs()};l.append(c,k);$('prefs').append(l)}
+}
+prefsUI()
+window.addEventListener('offline',()=>{render(true);$('toast').textContent='Offline · Saved plans and reports remain available.'})
+window.addEventListener('online',()=>{$('toast').replaceChildren()})
 let snapshot,loading=false
 try{snapshot=JSON.parse(localStorage.harbourReports)}catch{}
 function render(failed){
@@ -146,7 +159,7 @@ async function refresh(){
  let r=await fetch('https://raw.githubusercontent.com/Madkeewee/disaster-planner/main/bulletins.json',{cache:'no-store',signal:AbortSignal.timeout(10000)})
  if(!r.ok)throw Error()
  let d=await r.json();if(!Array.isArray(d.groups))throw Error()
- let changed=d.groups.filter(g=>{let prev=snapshot?.groups.find(p=>p.name===g.name);return prev?.ok&&g.ok&&g.items.some(i=>!prev.items.some(j=>j.id===i.id))})
+ let changed=d.groups.filter(g=>{if(prefs.mute||!prefs.enabled[g.name])return false;let prev=snapshot?.groups.find(p=>p.name===g.name);return prev?.ok&&g.ok&&g.items.some(i=>!prev.items.some(j=>j.id===i.id))})
  if(changed.length){
  $('toast').textContent='New reports · '+changed.map(g=>g.name).join(', ')+' '
  let b=document.createElement('button');b.textContent='View reports';b.onclick=()=>{$('toast').replaceChildren();show(1)};$('toast').append(b)
