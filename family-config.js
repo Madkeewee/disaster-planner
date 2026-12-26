@@ -1,3 +1,2 @@
-// Public project URL and publishable key only. Never include a service role key.
-export const projectUrl = ''
-export const publishableKey = ''
+export const projectUrl = 'https://fsmlxahrtvgxeoxqfiwz.supabase.co'
+export const publishableKey = 'sb_publishable_th9XK4YcxH5wQvRlQbGFpA_RBuKl8CK'
