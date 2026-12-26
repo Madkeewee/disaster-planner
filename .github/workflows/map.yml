@@ -1,0 +1,33 @@
+name: Build Canterbury offline map
+on:
+  workflow_dispatch:
+  push:
+    paths: ['build-map.py', '.github/workflows/map.yml']
+permissions:
+  contents: write
+concurrency: canterbury-map
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download licensed regional map data
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+          curl -fL --retry 3 https://download.geofabrik.de/australia-oceania/new-zealand-latest.osm.pbf -o nz.osm.pbf
+          osmium extract -b 172.48,-43.68,172.80,-43.23 nz.osm.pbf -o region.osm.pbf --overwrite
+          osmium tags-filter region.osm.pbf w/highway -o roads.osm.pbf --overwrite
+          osmium export roads.osm.pbf -o roads.geojson --overwrite
+          python3 build-map.py
+          test -s canterbury-roads.json
+      - name: Publish map data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add canterbury-roads.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh Canterbury road data'
+            git push
+          fi
