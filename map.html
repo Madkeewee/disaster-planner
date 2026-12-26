@@ -8,7 +8,7 @@
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),status=document.getElementById('status')
 const X=81,Y=111,origin=[172.63,-43.455]
-let roads=[],cx=origin[0]*X,cy=-origin[1]*Y,scale=1,w=1,h=1,gps=null
+let roads=[],coverage=null,cx=origin[0]*X,cy=-origin[1]*Y,scale=1,w=1,h=1,gps=null
 let towns=[['Rangiora',172.595,-43.304],['Woodend',172.665,-43.291],['Kaiapoi',172.656,-43.383],['Christchurch',172.636,-43.532],['Riccarton',172.603,-43.532],['Belfast',172.612,-43.456],['Rolleston',172.382,-43.59],['Lincoln',172.487,-43.646]]
 const px=lon=>w/2+(lon*X-cx)*scale,py=lat=>h/2+(-lat*Y-cy)*scale
 let frame=0;function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})}
@@ -61,7 +61,7 @@ function paint(){
   ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
   let font='bold 13px system-ui';if(!label(n,x+10,y-8,font,'#102f39'))label(n,Math.max(4,x-ctx.measureText(n).width-12),y+20,font,'#102f39')
  }
- for(let p of people)if(p[7]!=null&&p[8]!=null&&p[7]!==''&&p[8]!==''&&Number.isFinite(+p[7])&&Number.isFinite(+p[8]))pin(p[0],+p[8],+p[7],'#14725d')
+ for(let p of people)if(validCoords(p))pin(p[0],+p[8],+p[7],'#14725d')
  if(gps)pin('You',gps[0],gps[1],'#286ac4')
  for(let [n,lon,lat] of towns)label(n,px(lon),py(lat),'600 15px system-ui','#193c34')
  labels.sort((a,b)=>a.priority-b.priority||b.length-a.length)
@@ -71,6 +71,17 @@ function paint(){
   if(scale<150&&l.length<Math.min(45,width*.45))continue
   if(label(l.name,l.x-width/2,l.y-3,'600 15px system-ui','#405344'))used.add(l.name)
  }
+}
+function validCoords(p){return p[7]!=null&&p[8]!=null&&String(p[7]).trim()!==''&&String(p[8]).trim()!==''&&Number.isFinite(+p[7])&&Number.isFinite(+p[8])&&Math.abs(+p[7])<=90&&Math.abs(+p[8])<=180}
+function inCoverage(p){return coverage&&+p[8]>=coverage[0]&&+p[8]<=coverage[2]&&+p[7]>=coverage[1]&&+p[7]<=coverage[3]}
+function showPersonPin(p){
+ if(!validCoords(p)){status.textContent='Check and save both coordinates in My People.';return}
+ if(!coverage){status.textContent='Street map is not loaded yet. Connect or download the map.';return}
+ if(!inCoverage(p)){
+  status.textContent=+p[7]>0&&+p[8]>165?'Pin is outside Canterbury. New Zealand latitude must be negative (e.g. -43.5). Check the contact coordinates.':'Pin is outside the downloaded Canterbury street map. Check coordinates or use a map covering that region.'
+  document.getElementById('status').scrollIntoView({behavior:'smooth',block:'nearest'});return
+ }
+ cx=+p[8]*X;cy=-p[7]*Y;scale=180;draw();status.textContent='Showing saved pin: '+String(p[0]);canvas.scrollIntoView({behavior:'smooth',block:'center'})
 }
 function fit(){cx=172.64*X;cy=43.46*Y;scale=Math.min(w/(.32*X),h/(.45*Y));draw()}
 function resize(){let r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;w=r.width;h=r.height;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);fit()}
@@ -84,7 +95,7 @@ canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let old=pointers.g
 canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);dist=0}
 canvas.onwheel=e=>{e.preventDefault();let r=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.3:1/1.3,e.clientX-r.left,e.clientY-r.top)}
 document.getElementById('gps').onclick=()=>{if(!navigator.geolocation)return;status.textContent='Requesting location…';navigator.geolocation.getCurrentPosition(p=>{gps=[p.coords.longitude,p.coords.latitude];cx=gps[0]*X;cy=-gps[1]*Y;scale=Math.max(scale,40);draw();status.textContent='GPS position shown.'},()=>status.textContent='Location unavailable or permission denied.',{timeout:15000})}
-async function load(){try{let c=await caches.open('harbour-map-v1'),r=await c.match('./canterbury-roads.json')||await fetch('./canterbury-roads.json');if(!r.ok)throw Error();let data=await r.json();roads=data.roads.map(r=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(let [x,y] of r[2]){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}r.push([a,b,c,d]);return r});status.textContent='Map loaded · '+roads.length+' roads';draw()}catch{status.textContent='Map unavailable. Connect to download the regional data.'}}
+async function load(){try{let c=await caches.open('harbour-map-v1'),r=await c.match('./canterbury-roads.json')||await fetch('./canterbury-roads.json');if(!r.ok)throw Error();let data=await r.json();roads=data.roads.map(r=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(let [x,y] of r[2]){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}r.push([a,b,c,d]);return r});coverage=roads.reduce((acc,r)=>[Math.min(acc[0],r[3][0]),Math.min(acc[1],r[3][1]),Math.max(acc[2],r[3][2]),Math.max(acc[3],r[3][3])],[Infinity,Infinity,-Infinity,-Infinity]);if(!roads.length)coverage=null;status.textContent='Map loaded · '+roads.length+' roads';draw();listPlaces()}catch{status.textContent='Map unavailable. Connect to download the regional data.'}}
 document.getElementById('download').onclick=async()=>{try{let c=await caches.open('harbour-map-v1');await c.addAll(['./map.html','./canterbury-roads.json']);status.textContent='Offline map saved on this device.'}catch{status.textContent='Download failed. Check your connection and storage.'}}
 if(new URLSearchParams(location.search).has('embed')){document.querySelector('header a').hidden=true;document.querySelector('header h1').textContent='Family street map';canvas.style.height='48vh'}
 window.addEventListener('storage',()=>{draw();listPlaces()});function listPlaces(){
@@ -96,8 +107,8 @@ window.addEventListener('storage',()=>{draw();listPlaces()});function listPlaces
  let card=document.createElement('article');card.style.cssText='background:white;border:1px solid #d4e0dc;border-radius:12px;padding:12px;margin:8px 0'
  let name=document.createElement('strong');name.textContent=p[0];card.append(name)
  let addr=document.createElement('div');addr.textContent=p.slice(2,7).filter(Boolean).join(', ')||'No address saved';card.append(addr)
- if(p[7]!=null&&p[8]!=null&&p[7]!==''&&p[8]!==''&&Number.isFinite(+p[7])&&Number.isFinite(+p[8])){
- let b=document.createElement('button');b.textContent='Show pin';b.onclick=()=>{cx=+p[8]*X;cy=-p[7]*Y;scale=Math.max(scale,180);draw();canvas.scrollIntoView({behavior:'smooth',block:'center'})};card.append(b)
+ if(validCoords(p)){
+ let b=document.createElement('button');b.textContent='Show pin';b.onclick=()=>showPersonPin(p);card.append(b);if(coverage&&!inCoverage(p)){let note=document.createElement('small');note.textContent=+p[7]>0&&+p[8]>165?'Outside Canterbury: check that latitude is negative.':'Outside the downloaded Canterbury street map.';card.append(note)}
  }else{let note=document.createElement('small');note.textContent='Add coordinates in My People to show a pin.';card.append(note)}
  box.append(card)
  }
