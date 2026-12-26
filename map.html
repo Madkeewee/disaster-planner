@@ -3,6 +3,7 @@
 <header><a href="./">← Harbour</a><h1>Canterbury offline map</h1><small>Rangiora · Kaiapoi · Woodend · Christchurch</small>
 <div id="controls"><button id="download">Download for offline</button><button id="plus">＋</button><button id="minus">−</button><button id="reset">Fit region</button></div><div id="status" role="status">Loading map…</div></header>
 <canvas id="map" aria-label="Canterbury road map"></canvas>
+<section id="familyList" style="padding:12px 16px"><h2 style="font-size:19px;margin:0 0 8px">Family places</h2><div id="places"></div></section>
 <footer><small>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Data via <a href="https://www.geofabrik.de/">Geofabrik</a>. Drag to pan, pinch or use + and − to zoom. Road closures and routing require separate information.</small><button id="gps">Show my GPS position</button></footer>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),status=document.getElementById('status')
@@ -86,5 +87,20 @@ document.getElementById('gps').onclick=()=>{if(!navigator.geolocation)return;sta
 async function load(){try{let c=await caches.open('harbour-map-v1'),r=await c.match('./canterbury-roads.json')||await fetch('./canterbury-roads.json');if(!r.ok)throw Error();let data=await r.json();roads=data.roads.map(r=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(let [x,y] of r[2]){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}r.push([a,b,c,d]);return r});status.textContent='Map loaded · '+roads.length+' roads';draw()}catch{status.textContent='Map unavailable. Connect to download the regional data.'}}
 document.getElementById('download').onclick=async()=>{try{let c=await caches.open('harbour-map-v1');await c.addAll(['./map.html','./canterbury-roads.json']);status.textContent='Offline map saved on this device.'}catch{status.textContent='Download failed. Check your connection and storage.'}}
 if(new URLSearchParams(location.search).has('embed')){document.querySelector('header a').hidden=true;document.querySelector('header h1').textContent='Family street map';canvas.style.height='48vh'}
-window.addEventListener('storage',()=>draw());window.addEventListener('resize',resize);resize();load()
+window.addEventListener('storage',()=>{draw();listPlaces()});function listPlaces(){
+ let box=document.getElementById('places'),people=[]
+ try{people=JSON.parse(localStorage.harbourNZ||'{}').names||[]}catch{}
+ box.replaceChildren()
+ if(!people.length){box.textContent='Add contacts in My People to see their addresses here.';return}
+ for(let p of people){
+ let card=document.createElement('article');card.style.cssText='background:white;border:1px solid #d4e0dc;border-radius:12px;padding:12px;margin:8px 0'
+ let name=document.createElement('strong');name.textContent=p[0];card.append(name)
+ let addr=document.createElement('div');addr.textContent=p.slice(2,7).filter(Boolean).join(', ')||'No address saved';card.append(addr)
+ if(p[7]!=null&&p[8]!=null&&p[7]!==''&&p[8]!==''&&Number.isFinite(+p[7])&&Number.isFinite(+p[8])){
+ let b=document.createElement('button');b.textContent='Show pin';b.onclick=()=>{cx=+p[8]*X;cy=-p[7]*Y;scale=Math.max(scale,180);draw();canvas.scrollIntoView({behavior:'smooth',block:'center'})};card.append(b)
+ }else{let note=document.createElement('small');note.textContent='Add coordinates in My People to show a pin.';card.append(note)}
+ box.append(card)
+ }
+}
+listPlaces();window.addEventListener('resize',resize);resize();load()
 </script></html>
