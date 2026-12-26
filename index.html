@@ -18,21 +18,20 @@ progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;
 @media print{nav,button,header,#toast{display:none}section[hidden]{display:block}#home,#alerts{display:none!important}article{break-inside:avoid}textarea{height:auto;field-sizing:content}}
 #contactEditor form{border:0;padding:14px 0 0;margin:0;border-radius:0}#contactEditor form>button{margin-top:4px}#contactEditor form details{padding:12px;margin-bottom:12px}#contactEditor summary{color:#106153}#list .contact-card>div{padding-top:6px}#list .contact-card p{margin:5px 0 10px}#list .contact-card button,#list .contact-card a{margin-top:5px}
 .dob-fields{border:0;padding:0;margin:0 0 14px;min-width:0}.dob-fields legend{font-weight:650;padding:0}.dob-grid{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px}.dob-grid label{font-size:13px;color:#49646a;min-width:0}.dob-grid input{margin:5px 0 4px;min-width:0}.dob-fields small{font-size:12px}
-</style>
-<header><img src="icon.svg" alt="">Harbour<a href="tel:111">Emergency 111</a></header>
+.region-switch{display:flex;gap:8px;margin:10px 0 14px}.region-switch button{flex:1;margin:0;min-width:0;text-align:center;background:#e0f4ec;color:#106153}.region-switch button[aria-pressed="true"]{background:#106153;color:white;box-shadow:0 2px 5px #10615335}</style>
+<header><img src="icon.svg" alt="">Harbour<div style="display:flex;gap:5px;flex-wrap:wrap"><a href="tel:111" aria-label="New Zealand emergency 111">NZ 111</a><a href="tel:000" aria-label="Australia emergency 000">AU 000</a></div></header>
 <div id="toast" role="status"></div><div id="storage"></div>
 <section id="home">
 <div class="hero"><svg viewBox="0 0 500 160"><circle cx="418" cy="60" r="33" fill="#ffd790"/><path fill="#529b94" d="M30 160L209 98L263 119L370 43L438 109L500 63V160"/><path fill="#28817f" d="M170 160L335 97L393 126L500 80V160"/><path fill="#66cdb6" d="M0 146Q120 128 245 145T500 133V160H0"/></svg>
 <small>CHRISTCHURCH  /  AOTEAROA NZ</small><h1>Household readiness</h1><p id="score"></p>
 <button class="primary" onclick="show(2)">Open checklist →</button><button onclick="show(4)">Check in</button></div>
-<div class="row"><h2>NZ bulletins</h2><button onclick="show(1)">All sources →</button></div><article id="brief">Checking sources…</article>
+<div class="row"><h2>Regional bulletins</h2><button onclick="show(1)">All sources →</button></div><div class="region-switch" role="group" aria-label="Alert region"><button type="button" data-alert-region="nz" aria-pressed="true">🇳🇿 New Zealand</button><button type="button" data-alert-region="qld" aria-pressed="false">🇦🇺 Queensland</button></div><article id="brief">Checking sources…</article>
 <h2>Canterbury map</h2><article><p>Download the regional street map for offline use.</p><a href="map.html">Open map</a></article><h2>What’s happening?</h2><div id="guide"></div>
 <details><summary>Install, share &amp; update</summary><p><b>First time using the family planner?</b></p><ol><li>Open People and sign in with the private family account on a trusted device.</li><li>Choose Load family copy to get the existing contacts. Do not save a new copy until the shared copy has been loaded.</li><li>Download the Canterbury map for offline use. Test the app and check-in chat before an emergency.</li><li>Add Harbour to your home screen.</li></ol><p>Android Chrome ⋮ → Add to Home screen or Install app. On iPhone use Safari → Share → Add to Home Screen. The shortcut displays the Harbour icon and name. Open the installed app online once before filling it out. Reopen online for updates.</p><p id="offline">Offline copy pending</p><button onclick="share(location.origin+location.pathname)">Share site only</button> <button onclick="location.reload()">Reload</button></details>
 </section>
-<section hidden id="alerts"><div class="row"><h1>NZ bulletins</h1><button onclick="refresh()">Refresh</button></div>
-<p>Reports can include past events, tests and cancellations. Open the source for current instructions. Missing reports never mean all clear.</p>
-<details><summary>Get phone notifications</summary><p>Sign in to GitHub, open the thread below and select Subscribe. Enable email for subscribed activity in GitHub settings and phone alerts in your mail app. The thread is public. Keep family details out.</p><p>New Civil Defence, weather and NCSC entries and selected M5+ quakes may trigger notices. Checks target every 15 minutes and can be delayed or missed. No direct web push. Keep official alerts enabled.</p><div class="links"><a href="https://github.com/Madkeewee/disaster-planner/issues/1">Subscribe on GitHub</a><a href="https://github.com/settings/notifications">Notification settings</a><a href="https://www.geonet.org.nz/contact">GeoNet phone app</a></div></details>
-<details open><summary>My notification preferences</summary><p>Saved on this device. These control new-report notices while Harbour is open. Background push is not connected yet.</p><label class="task"><input type="checkbox" id="mute">Mute all notices</label><div id="prefs"></div></details><div id="feeds"></div><h2>Check directly</h2><div class="links" id="links"></div></section>
+<section hidden id="alerts"><div class="row"><h1>Alerts</h1><button onclick="refresh()">Refresh</button></div><div class="region-switch" role="group" aria-label="Alert region"><button type="button" data-alert-region="nz" aria-pressed="true">🇳🇿 New Zealand</button><button type="button" data-alert-region="qld" aria-pressed="false">🇦🇺 Queensland</button></div><p id="region-scope"></p><p>Reports can include past events, tests and cancellations. Open the source for current instructions. Missing reports never mean all clear.</p>
+<details><summary>Get phone notifications</summary><p>Subscribe to each region you want to follow. Sign in to GitHub, open the thread below and select Subscribe. Enable email for subscribed activity in GitHub settings and phone alerts in your mail app. Threads are public; keep family details out.</p><p>Scheduled checks target every 15 minutes but can be delayed or missed. No direct web push. Keep official emergency alerts enabled.</p><div class="links" id="region-subscribe"></div></details>
+<details open><summary>My notification preferences</summary><p>Saved separately for each region on this device. Both regions are checked while Harbour is open, even when viewing the other tab.</p><label class="task"><input type="checkbox" id="mute">Mute this region's notices</label><div id="prefs"></div></details><div id="feeds"></div><h2>Check directly</h2><div class="links" id="links"></div></section>
 <section hidden id="kit"><h1>My checklist</h1><p id="total"></p><progress id="meter"></progress>
 <article><label>People at home<input type="number" min="1" max="99" id="people"></label><b id="water"></b><small>Three-day household storage minimum. Allow extra for pets and individual needs.</small></article>
 <div id="tasks"></div><form id="add"><input required placeholder="Custom supply or task" aria-label="Extra task" maxlength="120"><button>Add item</button></form></section>
@@ -168,51 +167,68 @@ form.onreset=()=>{editing=-1;editorTitle.textContent='Add contacts';editor.open=
 editor.addEventListener('toggle',()=>{if(!editor.open&&editing>=0){form.reset()}})
 form.onsubmit=e=>{e.preventDefault();let v=contactInputs().map(el=>el.value.trim());if(!checkContactCoords(v))return;let birth=birthAccess?readBirth():'';if(birth===null)return alert('Enter a valid date of birth (day, month and year), or leave all three blank.');if(!v[0]||(v[1]&&!/^\+?\d{3,16}$/.test(v[1].replace(/[ ()-]/g,''))))return alert('Check the phone number including area code.');if(birthAccess)storeBirth(v,birth,editing>=0?data.names[editing]:null);data.names[editing<0?data.names.length:editing]=v;form.reset();contacts()}
 contacts()
-const sites={'Civil Defence':'www.civildefence.govt.nz/','MetService':'www.metservice.com/warnings/home','NCSC':'www.ncsc.govt.nz/alerts/','GeoNet':'www.geonet.org.nz/earthquake','Canterbury Civil Defence':'www.cdemcanterbury.govt.nz/','Christchurch City Council':'ccc.govt.nz/','Orion power outages':'www.oriongroup.co.nz/outages-and-support/outages','NZTA roads':'journeys.nzta.govt.nz/','Own Your Online':'www.ownyouronline.govt.nz/','NZSIS':'www.nzsis.govt.nz/','RNZ news':'www.rnz.co.nz/news','Get Ready supplies':'getready.govt.nz/prepared/household/supplies'}
-function link(k){return '<a target="_blank" rel="noopener" href="https://'+sites[k]+'">'+k+'</a>'}
-$('links').innerHTML=Object.keys(sites).map(link).join('')
-const fmt=d=>new Date(d).toLocaleString('en-NZ',{timeZone:'Pacific/Auckland',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
-const categories=['Civil Defence','MetService','NCSC','GeoNet']
-let prefs={mute:false,enabled:Object.fromEntries(categories.map(k=>[k,true]))}
-try{let p=JSON.parse(localStorage.harbourPrefs||'null');if(p)prefs=p}catch{}
-function savePrefs(){try{localStorage.harbourPrefs=JSON.stringify(prefs)}catch{}}
-$('mute').checked=prefs.mute
-$('mute').onchange=e=>{prefs.mute=e.target.checked;savePrefs();prefsUI()}
-function prefsUI(){
- $('prefs').replaceChildren()
- for(let k of categories){let l=document.createElement('label'),c=document.createElement('input');l.className='task';c.type='checkbox';c.checked=!!prefs.enabled[k];c.disabled=prefs.mute;c.onchange=()=>{prefs.enabled[k]=c.checked;savePrefs()};l.append(c,k);$('prefs').append(l)}
+const regions={
+ nz:{label:'New Zealand',zone:'Pacific/Auckland',timeLabel:'NZ time',scope:'Nationwide New Zealand bulletins, including Canterbury and Christchurch.',issue:1,categories:['Civil Defence','MetService','NCSC','GeoNet'],sites:{'Civil Defence':'https://www.civildefence.govt.nz/','MetService':'https://www.metservice.com/warnings/home','NCSC':'https://www.ncsc.govt.nz/alerts/','GeoNet':'https://www.geonet.org.nz/earthquake','Canterbury Civil Defence':'https://www.cdemcanterbury.govt.nz/','Christchurch City Council':'https://ccc.govt.nz/','Orion power outages':'https://www.oriongroup.co.nz/outages-and-support/outages','NZTA roads':'https://journeys.nzta.govt.nz/','Own Your Online':'https://www.ownyouronline.govt.nz/','NZSIS':'https://www.nzsis.govt.nz/','RNZ news':'https://www.rnz.co.nz/news','Get Ready supplies':'https://getready.govt.nz/prepared/household/supplies'},phone:'https://www.geonet.org.nz/contact',phoneLabel:'GeoNet phone app'},
+ qld:{label:'Queensland',zone:'Australia/Brisbane',timeLabel:'AEST',scope:'Statewide Queensland warnings, including Gold Coast. Reports may be outside your family’s local area.',issue:2,categories:['Queensland Emergency Alerts','Queensland Fire Department','Bureau of Meteorology'],sites:{'Queensland Emergency Alerts':'https://www.disaster.qld.gov.au/current-warnings','Queensland Fire Department':'https://www.fire.qld.gov.au/Current-Incidents','Bureau of Meteorology':'https://www.bom.gov.au/weather-and-climate/warnings-and-alerts','Gold Coast disaster dashboard':'https://dashboard.goldcoast.qld.gov.au/','Queensland road conditions':'https://qldtraffic.qld.gov.au/'},phone:'https://www.goldcoast.qld.gov.au/Services/Emergencies-disasters-outages/During-a-disaster',phoneLabel:'Gold Coast alerts and advice'}
 }
-prefsUI()
-window.addEventListener('offline',()=>{render(true);$('toast').textContent='Offline · Saved plans and reports remain available.'})
-window.addEventListener('online',()=>{$('toast').replaceChildren()})
-let snapshot,loading=false
+const regionOf=g=>g.region==='qld'||regions.qld.categories.includes(g.name)?'qld':'nz'
+let alertRegion='nz'
+let regionPrefs=Object.fromEntries(Object.entries(regions).map(([k,v])=>[k,{mute:false,enabled:Object.fromEntries(v.categories.map(c=>[c,true]))}]))
+try{
+ if(regions[localStorage.harbourAlertRegion])alertRegion=localStorage.harbourAlertRegion
+ let saved=JSON.parse(localStorage.harbourRegionPrefs||'null'),old=JSON.parse(localStorage.harbourPrefs||'null')
+ for(let k of Object.keys(regions)){let p=saved?.[k]||(k==='nz'?old:null);if(p){regionPrefs[k].mute=!!p.mute;Object.assign(regionPrefs[k].enabled,p.enabled||{})}}
+}catch{}
+function savePrefs(){try{localStorage.harbourRegionPrefs=JSON.stringify(regionPrefs)}catch{}}
+function link(k,region=alertRegion){let url=regions[region].sites[k];return url?'<a target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(k)+'</a>':esc(k)}
+function fmt(d,r=alertRegion){return new Date(d).toLocaleString('en-NZ',{timeZone:regions[r].zone,day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
+function reportTitle(i){try{let u=new URL(i.url);if(u.protocol==='https:'&&/(^|\.)(bom\.gov\.au|qld\.gov\.au|govt\.nz|geonet\.org\.nz|metservice\.com)$/.test(u.hostname)&&!u.username&&!u.password)return '<a target="_blank" rel="noopener" href="'+esc(u.href)+'">'+esc(i.title)+'</a>'}catch{}return esc(i.title)}
+function prefsUI(){
+ let prefs=regionPrefs[alertRegion];$('mute').checked=prefs.mute;$('prefs').replaceChildren()
+ for(let k of regions[alertRegion].categories){let l=document.createElement('label'),c=document.createElement('input');l.className='task';c.type='checkbox';c.checked=!!prefs.enabled[k];c.disabled=prefs.mute;c.onchange=()=>{prefs.enabled[k]=c.checked;savePrefs()};l.append(c,k);$('prefs').append(l)}
+}
+$('mute').onchange=e=>{regionPrefs[alertRegion].mute=e.target.checked;savePrefs();prefsUI()}
+let snapshot,loading=false,lastFailed=false
 try{snapshot=JSON.parse(localStorage.harbourReports)}catch{}
+function selectAlertRegion(r){
+ if(!regions[r])return;alertRegion=r;try{localStorage.harbourAlertRegion=r}catch{}
+ document.querySelectorAll('[data-alert-region]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.alertRegion===r)))
+ let info=regions[r];$('region-scope').textContent=info.scope;$('links').innerHTML=Object.keys(info.sites).map(k=>link(k,r)).join('')
+ $('region-subscribe').innerHTML='<a target="_blank" rel="noopener" href="https://github.com/Madkeewee/disaster-planner/issues/'+info.issue+'">Subscribe · '+info.label+'</a><a target="_blank" rel="noopener" href="https://github.com/settings/notifications">Notification settings</a><a target="_blank" rel="noopener" href="'+info.phone+'">'+info.phoneLabel+'</a>'
+ prefsUI();render(lastFailed||!navigator.onLine)
+}
+document.querySelectorAll('[data-alert-region]').forEach(b=>b.onclick=()=>selectAlertRegion(b.dataset.alertRegion))
+window.addEventListener('offline',()=>{render(true);$('toast').textContent='Offline · Saved plans and reports remain available.'})
+let pendingNotices=[]
+function showNotices(){
+ if(!pendingNotices.length)return
+ $('toast').textContent='New regional reports: '
+ for(let r of Object.keys(regions)){if(!pendingNotices.some(g=>regionOf(g)===r))continue;let b=document.createElement('button');b.textContent=regions[r].label;b.onclick=()=>{selectAlertRegion(r);show(1);pendingNotices=pendingNotices.filter(g=>regionOf(g)!==r);$('toast').replaceChildren();showNotices()};$('toast').append(b)}
+}
 function render(failed){
- let status=(!snapshot||failed||Date.now()-Date.parse(snapshot.time)>3600000?'<div class="warn">Updates unavailable or delayed. Check official sources directly.</div>':'')+(snapshot?'<small>Last check · '+fmt(snapshot.time)+' NZ time</small>':'')
+ let r=alertRegion,config=regions[r],groups=(snapshot?.groups||[]).filter(g=>regionOf(g)===r)
+ let status=(!groups.length||failed||!Date.parse(snapshot?.time)||Date.now()-Date.parse(snapshot.time)>3600000?'<div class="warn">Updates unavailable or delayed. Check official sources directly.</div>':'')+(groups.length&&Date.parse(snapshot?.time)?'<small>Last check · '+fmt(snapshot.time,r)+' '+config.timeLabel+'</small>':'')
  let summary='',cards=''
- for(let g of snapshot?.groups||[]){
- let items=g.items.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
- let label=g.name==='GeoNet'?'Nearby or M5+ · last 24h · MMI 3+ feed':g.name==='NCSC'?'Latest cyber advisories':'NZ feed entries'
- summary+='<div class="row" style="margin-top:10px">'+link(g.name)+'<b>'+(g.ok?items.length+' reports':'Unavailable')+'</b></div>'
- cards+='<article><div class="row">'+link(g.name)+'<small>'+label+'</small></div>'+(!g.ok?'<p class="warn">Check failed</p>':!items.length?'<p>No matching entries returned.</p>':'<ul>'+items.map(i=>'<li>'+esc(i.title)+(Date.parse(i.date)?'<small>'+fmt(i.date)+' NZ</small>':'')+'</li>').join('')+'</ul>')+'</article>'
+ for(let k of config.categories){
+ let g=groups.find(v=>v.name===k),items=(g?.items||[]).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
+ let label=k==='GeoNet'?'Nearby or M5+ · last 24h · MMI 3+ feed':k==='NCSC'?'Latest cyber advisories':r==='nz'?'NZ feed entries':'Queensland feed entries'
+ summary+='<div class="row" style="margin-top:10px">'+link(k,r)+'<b>'+(g?.ok?items.length+' reports':'Unavailable')+'</b></div>'
+ cards+='<article><div class="row">'+link(k,r)+'<small>'+label+'</small></div>'+(!g?.ok?'<p class="warn">'+(g?'Check failed':'Awaiting first check')+'</p>':!items.length?'<p>No matching entries returned. Check official sources.</p>':'<ul>'+items.map(i=>'<li>'+reportTitle(i)+(Date.parse(i.date)?'<small>'+fmt(i.date,r)+' '+config.timeLabel+'</small>':'')+'</li>').join('')+'</ul>')+'</article>'
  }
- $('brief').innerHTML=status+(summary||link('Civil Defence'))+'<small>Counts include older notices. Check the source for active warnings.</small><button onclick="show(1)">Read reports & set up notifications →</button>'
+ $('brief').innerHTML=status+summary+'<small>Counts may include older notices. Check the source for active warnings.</small><button onclick="show(1)">Read reports & set up notifications →</button>'
  $('feeds').innerHTML=status+cards
 }
 async function refresh(){
  if(loading)return;loading=true
  try{
- let r=await fetch('https://raw.githubusercontent.com/Madkeewee/disaster-planner/main/bulletins.json',{cache:'no-store',signal:AbortSignal.timeout(10000)})
- if(!r.ok)throw Error()
- let d=await r.json();if(!Array.isArray(d.groups))throw Error()
- let changed=d.groups.filter(g=>{if(prefs.mute||!prefs.enabled[g.name])return false;let prev=snapshot?.groups.find(p=>p.name===g.name);return prev?.ok&&g.ok&&g.items.some(i=>!prev.items.some(j=>j.id===i.id))})
- if(changed.length){
- $('toast').textContent='New reports · '+changed.map(g=>g.name).join(', ')+' '
- let b=document.createElement('button');b.textContent='View reports';b.onclick=()=>{$('toast').replaceChildren();show(1)};$('toast').append(b)
- }
- snapshot=d;try{localStorage.harbourReports=JSON.stringify(d)}catch{}render(false)
- }catch{render(true)}finally{loading=false}
+ let res=await fetch('https://raw.githubusercontent.com/Madkeewee/disaster-planner/main/bulletins.json',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+ if(!res.ok)throw Error()
+ let d=await res.json();if(!Array.isArray(d.groups))throw Error()
+ let changed=d.groups.filter(g=>{let r=regionOf(g),p=regionPrefs[r];if(p.mute||!p.enabled[g.name])return false;let prev=snapshot?.groups.find(v=>v.name===g.name&&regionOf(v)===r);return prev?.ok&&g.ok&&g.items.some(i=>i.notify!==false&&!prev.items.some(j=>j.id===i.id))})
+ if(changed.length){pendingNotices.push(...changed);showNotices()}
+ snapshot=d;try{localStorage.harbourReports=JSON.stringify(d)}catch{}lastFailed=false;render(false)
+ }catch{lastFailed=true;render(true)}finally{loading=false}
 }
-render(!navigator.onLine);refresh();setInterval(()=>{render(!navigator.onLine);refresh()},300000);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+selectAlertRegion(alertRegion);refresh();setInterval(()=>{render(lastFailed||!navigator.onLine);refresh()},300000);window.addEventListener('online',()=>{showNotices();refresh()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('offline').textContent='Offline copy installed. Live sources need internet.').catch(()=>$('offline').textContent='Offline copy unavailable.')
 </script><script type="module" src="family-sync.js"></script><script type="module" src="family-chat.js"></script></html>
