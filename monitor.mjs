@@ -77,10 +77,11 @@ async function checkCarrier(id){
   if(id==='one-nz'){
    let config=await carrierFetch('https://one.nz/getconfigvalues/outage-config.json')
    let entry=Object.entries(config||{}).find(([k,v])=>/mobile/i.test(k)&&typeof v==='string'&&/^[0-9a-f-]{30,}$/i.test(v))
-   if(!entry)throw Error('Mobile configuration not found')
-   const query='{ outage:vodafonenz_networkoutage_NetworkOutageView(id:"'+entry[1]+'") { name outageType items { ... on vodafonenz_networkoutage_NetworkOutageItemView { description location locations status } } } }'
+   // Public mobile category ID used by the carrier's customer status page; verify the returned category.
+   let mobileId=entry?.[1]||'00000193-8aa3-de85-a3d7-cfffbf4d0000'
+   const query='{ outage:vodafonenz_networkoutage_NetworkOutageView(id:"'+mobileId+'") { name outageType items { ... on vodafonenz_networkoutage_NetworkOutageItemView { description location locations status } } } }'
    let data=await carrierFetch('https://api.public.one.nz/vf/public/brightspot-delivery-graphql-rest/delivery/graphql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query})})
-   if(data.errors?.length||!Array.isArray(data.data?.outage?.items))throw Error('Mobile notices not available')
+   if(data.errors?.length||!Array.isArray(data.data?.outage?.items)||!/(mobile|wireless)/i.test(String(data.data.outage.name||'')+' '+String(data.data.outage.outageType||'')))throw Error('Mobile notices not available or category unverified')
    items=data.data.outage.items
   }else{
    items=await carrierFetch('https://api.2degrees.nz/outages/publishedOutages')
