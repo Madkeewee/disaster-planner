@@ -169,4 +169,4 @@ async function refresh(){
 }
 render(!navigator.onLine);refresh();setInterval(()=>{render(!navigator.onLine);refresh()},300000);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('offline').textContent='Offline copy installed. Live sources need internet.').catch(()=>$('offline').textContent='Offline copy unavailable.')
-</script><script type="module" src="family-sync.js"></script></html>
+</script><script type="module" src="family-sync.js"></script><script type="module" src="family-chat.js"></script></html>
