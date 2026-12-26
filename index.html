@@ -35,7 +35,7 @@ progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;
 <div id="tasks"></div><form id="add"><input required placeholder="Custom supply or task" aria-label="Extra task" maxlength="120"><button>Add item</button></form></section>
 <section hidden id="plan"><h1>Household plan</h1><p>Agree on this together. Keep a paper copy somewhere accessible.</p><article id="fields"></article><button onclick="print()">Print household details</button> <button id="sharePlan">Share written plan</button></section>
 <section hidden id="contacts"><h1>My people</h1><div id="list"></div>
-<details id="contactEditor"><summary id="contactEditorTitle">Add contacts</summary><form id="person"><label>Person’s name<input required maxlength="60"></label><fieldset class="dob-fields"><legend>Date of birth (optional)</legend><div class="dob-grid"><label>Day<input class="dob-part" id="birthDay" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="DD" autocomplete="off"></label><label>Month<input class="dob-part" id="birthMonth" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="MM" autocomplete="off"></label><label>Year<input class="dob-part" id="birthYear" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="YYYY" autocomplete="off"></label></div><small>Stored on this device only. Not included in family sync.</small></fieldset><label>Phone incl. area code<input type="tel" maxlength="25" placeholder="03 123 4567 or 021…"></label><label>Street address<input maxlength="120" placeholder="Street and unit"></label><label>Suburb<input maxlength="80"></label><label>City<input maxlength="80" placeholder="Christchurch"></label><label>Postcode<input maxlength="12"></label><label>Country<input maxlength="60" placeholder="New Zealand"></label><details><summary>Map coordinates (optional)</summary><label>Latitude (optional)<input type="number" step="any" min="-90" max="90"></label><label>Longitude (optional)<input type="number" step="any" min="-180" max="180"></label></details><button type="submit" class="primary">Save contact</button> <button type="reset">Cancel</button></form></details>
+<details id="contactEditor"><summary id="contactEditorTitle">Add contacts</summary><form id="person"><label>Person’s name<input required maxlength="60"></label><fieldset class="dob-fields" id="birthFields" hidden disabled><legend>Date of birth (optional)</legend><div class="dob-grid"><label>Day<input class="dob-part" id="birthDay" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="DD" autocomplete="off"></label><label>Month<input class="dob-part" id="birthMonth" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="MM" autocomplete="off"></label><label>Year<input class="dob-part" id="birthYear" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="YYYY" autocomplete="off"></label></div><small>Private family information. Save the contact, then Save family copy to make it available to signed-in family members.</small></fieldset><label>Phone incl. area code<input type="tel" maxlength="25" placeholder="03 123 4567 or 021…"></label><label>Street address<input maxlength="120" placeholder="Street and unit"></label><label>Suburb<input maxlength="80"></label><label>City<input maxlength="80" placeholder="Christchurch"></label><label>Postcode<input maxlength="12"></label><label>Country<input maxlength="60" placeholder="New Zealand"></label><details><summary>Map coordinates (optional)</summary><label>Latitude (optional)<input type="number" step="any" min="-90" max="90"></label><label>Longitude (optional)<input type="number" step="any" min="-180" max="180"></label></details><button type="submit" class="primary">Save contact</button> <button type="reset">Cancel</button></form></details>
 <article><h2>Canterbury offline map</h2><p>Saved family pins appear on the Canterbury map. Download the map for offline use.</p><iframe title="Canterbury family street map" src="map.html?embed=people" style="width:100%;height:70vh;border:1px solid #dae5e2;border-radius:12px"></iframe><a href="map.html">Open full-screen map</a></article>
 <h2>Essential numbers</h2><div class="links"><a href="tel:111">Police, fire, ambulance · 111</a><a href="tel:08003639898">Orion faults · 0800 363 9898</a></div></section>
 <small style="margin-top:20px">Private entries stay in this browser unless you share them. Clearing site data can erase them. Avoid passwords, account numbers and sensitive records.</small><nav></nav>
@@ -98,15 +98,32 @@ for(let t of fields){let l=document.createElement('label'),x=document.createElem
 $('sharePlan').onclick=()=>{let s=fields.filter(t=>data.notes[t]).map(t=>t+' — '+data.notes[t]).join('\n');if(!s)return alert('Fill in your plan first.');if(confirm('Share these private details only with trusted people?\n\n'+s))share(s)}
 let form=$('person'),editor=$('contactEditor'),editorTitle=$('contactEditorTitle')
 const addressParts=parts=>parts.filter(Boolean).join(', ')
-let births={}
-try{births=JSON.parse(localStorage.getItem('harbourBirthdates')||'{}')||{}}catch{}
+let births=Object.create(null),birthAccess=false,birthDirty=false
 const birthKey=row=>JSON.stringify(Array.from({length:9},(_,i)=>String(row[i]??'')))
-const savedBirth=row=>births[birthKey(row)]||''
+const savedBirth=row=>birthAccess?births[birthKey(row)]||'':''
 function storeBirth(row,value,oldRow){
- if(oldRow&&birthKey(oldRow)!==birthKey(row))delete births[birthKey(oldRow)]
- if(value)births[birthKey(row)]=value;else delete births[birthKey(row)]
- try{localStorage.setItem('harbourBirthdates',JSON.stringify(births))}catch{$('storage').textContent='Storage blocked. Date of birth could not be saved on this device.'}
+ if(!birthAccess)return
+ let key=birthKey(row),oldKey=oldRow?birthKey(oldRow):key,previous=births[oldKey]||''
+ if(oldKey!==key)delete births[oldKey]
+ if(value)births[key]=value;else delete births[key]
+ if(previous!==value||(previous&&oldKey!==key))birthDirty=true
 }
+window.harbourBirth={
+ unlock(remote){
+  if(birthAccess)return
+  births=Object.assign(Object.create(null),remote||{})
+  // Import old device-only dates only after the family login is verified.
+  try{let legacy=JSON.parse(localStorage.getItem('harbourBirthdates')||'{}');for(let row of data.names){let k=birthKey(row);if(!births[k]&&showBirth(legacy[k])){births[k]=legacy[k];birthDirty=true}}}catch{}
+  birthAccess=true;$('birthFields').hidden=false;$('birthFields').disabled=false
+  if(editing>=0)fillBirth(savedBirth(data.names[editing]));contacts()
+ },
+ lock(){birthAccess=false;birthDirty=false;births=Object.create(null);fillBirth('');$('birthFields').hidden=true;$('birthFields').disabled=true;contacts()},
+ export(){if(!birthAccess)throw Error('Private family access not verified');let out=Object.create(null);for(let row of data.names){let k=birthKey(row);if(showBirth(births[k]))out[k]=births[k]}return out},
+ dirty(){return birthDirty},
+ saved(){birthDirty=false;try{localStorage.removeItem('harbourBirthdates')}catch{}},
+ active(){return birthAccess}
+}
+window.addEventListener('beforeunload',e=>{if(birthDirty){e.preventDefault();e.returnValue=''}})
 const contactInputs=()=>Array.from(form.querySelectorAll('input:not(.dob-part)'))
 function readBirth(){
  let parts=['birthDay','birthMonth','birthYear'].map(id=>$(id).value.trim())
@@ -137,7 +154,7 @@ function edit(i){
 function removePerson(i){if(confirm('Remove this contact?')){let old=data.names[i];data.names.splice(i,1);if(!data.names.some(row=>birthKey(row)===birthKey(old)))storeBirth(old,'');form.reset();contacts()}}
 form.onreset=()=>{editing=-1;editorTitle.textContent='Add contacts';editor.open=false;form.querySelector('details').open=false}
 editor.addEventListener('toggle',()=>{if(!editor.open&&editing>=0){form.reset()}})
-form.onsubmit=e=>{e.preventDefault();let v=contactInputs().map(el=>el.value.trim());let birth=readBirth();if(birth===null)return alert('Enter a valid date of birth (day, month and year), or leave all three blank.');if(!v[0]||(v[1]&&!/^\+?\d{3,16}$/.test(v[1].replace(/[ ()-]/g,''))))return alert('Check the phone number including area code.');storeBirth(v,birth,editing>=0?data.names[editing]:null);data.names[editing<0?data.names.length:editing]=v;form.reset();contacts()}
+form.onsubmit=e=>{e.preventDefault();let v=contactInputs().map(el=>el.value.trim());let birth=birthAccess?readBirth():'';if(birth===null)return alert('Enter a valid date of birth (day, month and year), or leave all three blank.');if(!v[0]||(v[1]&&!/^\+?\d{3,16}$/.test(v[1].replace(/[ ()-]/g,''))))return alert('Check the phone number including area code.');if(birthAccess)storeBirth(v,birth,editing>=0?data.names[editing]:null);data.names[editing<0?data.names.length:editing]=v;form.reset();contacts()}
 contacts()
 const sites={'Civil Defence':'www.civildefence.govt.nz/','MetService':'www.metservice.com/warnings/home','NCSC':'www.ncsc.govt.nz/alerts/','GeoNet':'www.geonet.org.nz/earthquake','Canterbury Civil Defence':'www.cdemcanterbury.govt.nz/','Christchurch City Council':'ccc.govt.nz/','Orion power outages':'www.oriongroup.co.nz/outages-and-support/outages','NZTA roads':'journeys.nzta.govt.nz/','Own Your Online':'www.ownyouronline.govt.nz/','NZSIS':'www.nzsis.govt.nz/','RNZ news':'www.rnz.co.nz/news','Get Ready supplies':'getready.govt.nz/prepared/household/supplies'}
 function link(k){return '<a target="_blank" rel="noopener" href="https://'+sites[k]+'">'+k+'</a>'}

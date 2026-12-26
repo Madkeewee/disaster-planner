@@ -1,4 +1,4 @@
-const cacheName='harbour-shell-5'
+const cacheName='harbour-shell-6'
 self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon.svg','family-sync.js','family-config.js','family-chat.js'])).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('harbour-shell-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))
 self.onfetch=e=>{
