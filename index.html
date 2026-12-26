@@ -105,7 +105,7 @@ function removePerson(i){if(confirm('Remove this contact?')){data.names.splice(i
 form.onreset=()=>editing=-1
 form.onsubmit=e=>{e.preventDefault();let n=form.elements[0].value.trim(),p=form.elements[1].value.trim();if(!n||!/^\+?\d{3,16}$/.test(p.replace(/[ ()-]/g,'')))return alert('Check name and phone number.');data.names[editing<0?data.names.length:editing]=[n,p];form.reset();contacts()}
 contacts()
-const sites={'Civil Defence':'www.civildefence.govt.nz/','MetService':'www.metservice.com/warnings/home','NCSC':'www.ncsc.govt.nz/alerts/','GeoNet':'www.geonet.org.nz/earthquake','Canterbury Civil Defence':'www.cdemcanterbury.govt.nz/','Christchurch City Council':'ccc.govt.nz/','Orion power outages':'www.oriongroup.co.nz/outages-and-support/outages','NZTA roads':'www.journeys.nzta.govt.nz/','Own Your Online':'www.ownyouronline.govt.nz/','NZSIS':'www.nzsis.govt.nz/','RNZ news':'www.rnz.co.nz/news','Get Ready supplies':'getready.govt.nz/prepared/household/supplies'}
+const sites={'Civil Defence':'www.civildefence.govt.nz/','MetService':'www.metservice.com/warnings/home','NCSC':'www.ncsc.govt.nz/alerts/','GeoNet':'www.geonet.org.nz/earthquake','Canterbury Civil Defence':'www.cdemcanterbury.govt.nz/','Christchurch City Council':'ccc.govt.nz/','Orion power outages':'www.oriongroup.co.nz/outages-and-support/outages','NZTA roads':'journeys.nzta.govt.nz/','Own Your Online':'www.ownyouronline.govt.nz/','NZSIS':'www.nzsis.govt.nz/','RNZ news':'www.rnz.co.nz/news','Get Ready supplies':'getready.govt.nz/prepared/household/supplies'}
 function link(k){return '<a target="_blank" rel="noopener" href="https://'+sites[k]+'">'+k+'</a>'}
 $('links').innerHTML=Object.keys(sites).map(link).join('')
 const fmt=d=>new Date(d).toLocaleString('en-NZ',{timeZone:'Pacific/Auckland',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
@@ -129,9 +129,14 @@ async function refresh(){
  let r=await fetch('https://raw.githubusercontent.com/Madkeewee/disaster-planner/main/bulletins.json',{cache:'no-store',signal:AbortSignal.timeout(10000)})
  if(!r.ok)throw Error()
  let d=await r.json();if(!Array.isArray(d.groups))throw Error()
+ let changed=d.groups.filter(g=>{let prev=snapshot?.groups.find(p=>p.name===g.name);return prev?.ok&&g.ok&&g.items.some(i=>!prev.items.some(j=>j.id===i.id))})
+ if(changed.length){
+ $('toast').textContent='New reports · '+changed.map(g=>g.name).join(', ')+' '
+ let b=document.createElement('button');b.textContent='View reports';b.onclick=()=>{$('toast').replaceChildren();show(1)};$('toast').append(b)
+ }
  snapshot=d;try{localStorage.harbourReports=JSON.stringify(d)}catch{}render(false)
  }catch{render(true)}finally{loading=false}
 }
-render(!navigator.onLine);refresh();setInterval(refresh,300000);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+render(!navigator.onLine);refresh();setInterval(()=>{render(!navigator.onLine);refresh()},300000);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('offline').textContent='Offline copy installed. Live sources need internet.').catch(()=>$('offline').textContent='Offline copy unavailable.')
 </script></html>
