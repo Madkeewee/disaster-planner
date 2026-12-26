@@ -9,6 +9,10 @@ let queue=[],history=[],busy=false,last=0
 try{queue=JSON.parse(localStorage.harbourChatQueue||'[]');history=JSON.parse(localStorage.harbourChatHistory||'[]');el('chatName').value=localStorage.harbourChatName||''}catch{}
 function save(){try{localStorage.harbourChatQueue=JSON.stringify(queue);localStorage.harbourChatHistory=JSON.stringify(history.slice(-100));localStorage.harbourChatName=el('chatName').value}catch{}}
 function render(){let box=el('chatMessages');box.replaceChildren()
+ let signedIn=!!session()
+ el('chatText').disabled=!signedIn
+ for(let button of section.querySelectorAll('#chatForm button,#quickStatus button'))button.disabled=!signedIn
+ if(!signedIn){box.textContent='Sign in under My People to view the private chat.';el('chatStatus').textContent='Sign in required.';return}
  for(let m of [...history,...queue.map(q=>({...q,pending:true}))]){
  let p=document.createElement('p');p.style.cssText='padding:10px 0;border-bottom:1px solid #dae5e2;white-space:pre-wrap;overflow-wrap:anywhere'
  let b=document.createElement('b');b.textContent=m.sender+' · '+(m.pending?'Pending':new Date(m.created_at).toLocaleString('en-NZ'));p.append(b,document.createElement('br'),m.message);box.append(p)
@@ -75,15 +79,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!section.
 
 async function request(path,method,body,token){let r=await fetch(projectUrl.replace(/\/$/,'')+path,{method,cache:'no-store',headers:{apikey:publishableKey,'Content-Type':'application/json',Authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(r.status);let text=await r.text();return text?JSON.parse(text):null}
 async function sync(){if(busy||!projectUrl||!publishableKey||!navigator.onLine){renderComms();return}
- let s=session();if(!s){serviceResult='unknown';renderComms();return}busy=true;renderComms()
+ let s=session();if(!s){serviceResult='unknown';render();renderComms();return}busy=true;renderComms()
  try{
  if(Date.now()>s.expires_at*1000-60000){
  let r=await fetch(projectUrl+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:s.refresh_token})});if(!r.ok)throw Error()
- let next=await r.json(),store=localStorage.harbourSession?localStorage:sessionStorage;store.setItem('harbourSession',JSON.stringify(next));s=next
+ let next=await r.json();if(!session())return;let store=localStorage.harbourSession?localStorage:sessionStorage;store.setItem('harbourSession',JSON.stringify(next));s=next
  }
  if(queue.length){
  let u=await request('/auth/v1/user','GET',null,s.access_token)
- while(queue.length){
+ while(queue.length&&session()){
  let q=queue[0]
  // Idempotent retry if the previous response was lost.
  try{await request('/rest/v1/family_messages','POST',{...q,owner_id:u.id},s.access_token)}
@@ -103,5 +107,8 @@ el('chatForm').onsubmit=e=>{e.preventDefault();let t=el('chatText');if(!el('chat
 for(let msg of ['I am safe','Need help','At home']){let b=document.createElement('button');b.textContent=msg;b.onclick=()=>send(msg);el('quickStatus').append(b)}
 function tick(){if(!section.hidden){probeInternet();sync();renderComms()}}
 setInterval(tick,30000)
-nav.addEventListener('click',()=>{el('chatStatus').textContent=!navigator.onLine?'Offline · Messages will queue.':!session()?'Sign in under My People to send messages.':'Checking connection…';probeInternet();sync();renderComms()})
+nav.addEventListener('click',()=>{render();el('chatStatus').textContent=!navigator.onLine?'Offline · Messages will queue.':!session()?'Sign in under My People to send messages.':'Checking connection…';probeInternet();sync();renderComms()})
+function refreshChatPrivacy(){if(!session())serviceResult='unknown';render();renderComms()}
+document.getElementById('logout')?.addEventListener('click',refreshChatPrivacy)
+window.addEventListener('storage',e=>{if(e.key==='harbourSession'||e.key===null)refreshChatPrivacy()})
 render();renderComms()
