@@ -18,13 +18,13 @@ function paint(){
  const major=t=>majorTypes.includes(t)
  function boxFree(x,y,width,height){
   if(x<3||y-height<2||x+width>w-3||y>h-3)return false
-  let box=[x-4,y-height-3,x+width+4,y+4]
+  let box=[x-5,y-height-4,x+width+5,y+5]
   if(occupied.some(r=>box[0]<r[2]&&box[2]>r[0]&&box[1]<r[3]&&box[3]>r[1]))return false
   occupied.push(box);return true
  }
  function label(n,x,y,font,color){
   ctx.font=font;let width=ctx.measureText(n).width
-  if(!boxFree(x,y,width,16))return false
+  if(!boxFree(x,y,width,20))return false
   ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='#f5f4e9';ctx.strokeText(n,x,y)
   ctx.fillStyle=color;ctx.fillText(n,x,y);return true
  }
@@ -43,7 +43,7 @@ function paint(){
   let main=major(type),width=main?Math.min(8,2+scale/18):Math.min(5,1.2+scale/35)
   ctx.lineWidth=width+1.6;ctx.strokeStyle=main?'#b78550':'#bfc6b2';ctx.stroke()
   ctx.lineWidth=width;ctx.strokeStyle=main?'#e8b771':type==='tertiary'?'#f4d6a2':'#fffdf5';ctx.stroke()
-  let threshold=main?10:type==='tertiary'?25:65
+  let threshold=main?10:type==='tertiary'?18:45
   if(!name||scale<threshold||['footway','path','service','steps','cycleway','track','pedestrian'].includes(type))continue
   let best=null,length=0
   for(let i=1;i<coords.length;i++){
@@ -66,14 +66,14 @@ function paint(){
  labels.sort((a,b)=>a.priority-b.priority||b.length-a.length)
  for(let l of labels){
   if(used.has(l.name))continue
-  ctx.font='11px system-ui';let width=ctx.measureText(l.name).width
-  if(l.length<Math.min(65,width*.65))continue
-  if(label(l.name,l.x-width/2,l.y-3,'11px system-ui','#405344'))used.add(l.name)
+  ctx.font='600 15px system-ui';let width=ctx.measureText(l.name).width
+  if(scale<150&&l.length<Math.min(45,width*.45))continue
+  if(label(l.name,l.x-width/2,l.y-3,'600 15px system-ui','#405344'))used.add(l.name)
  }
 }
 function fit(){cx=172.64*X;cy=43.46*Y;scale=Math.min(w/(.32*X),h/(.45*Y));draw()}
 function resize(){let r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;w=r.width;h=r.height;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);fit()}
-function zoom(f,x=w/2,y=h/2){let next=Math.max(1,Math.min(500,scale*f));cx+=(x-w/2)/scale-(x-w/2)/next;cy+=(y-h/2)/scale-(y-h/2)/next;scale=next;draw()}
+function zoom(f,x=w/2,y=h/2){let next=Math.max(1,Math.min(4000,scale*f));cx+=(x-w/2)/scale-(x-w/2)/next;cy+=(y-h/2)/scale-(y-h/2)/next;scale=next;draw()}
 document.getElementById('plus').onclick=()=>zoom(1.6);document.getElementById('minus').onclick=()=>zoom(1/1.6);document.getElementById('reset').onclick=fit
 let pointers=new Map(),dist=0
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);dist=0}
