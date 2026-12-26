@@ -1,9 +1,10 @@
 <!doctype html><html lang="en-NZ"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Harbour Canterbury map</title>
-<style>body{margin:0;background:#f1f5f4;color:#102f39;font:16px system-ui}header,footer{padding:12px 16px}a,button{color:#106153;background:#d9eee6;border:0;border-radius:10px;padding:10px;font:600 15px system-ui;text-decoration:none;display:inline-block;margin:3px}canvas{width:100%;height:65vh;display:block;touch-action:none;background:#ecf0df}h1{font-size:22px;margin:5px 0}small{display:block;color:#43635b}#controls{display:flex;flex-wrap:wrap;align-items:center}#status{padding:6px 0}</style>
+<style>body{margin:0;background:#f1f5f4;color:#102f39;font:16px system-ui}header,footer{padding:12px 16px}a,button{color:#106153;background:#d9eee6;border:0;border-radius:10px;padding:10px;font:600 15px system-ui;text-decoration:none;display:inline-block;margin:3px}canvas{width:100%;height:65vh;display:block;touch-action:none;background:#ecf0df}h1{font-size:22px;margin:5px 0}small{display:block;color:#43635b}#controls{display:flex;flex-wrap:wrap;align-items:center}#status{padding:6px 0;overflow-wrap:anywhere}.household-card{background:white;border:1px solid #d4e0dc;border-radius:12px;padding:12px;margin:8px 0}.residents-label{margin-top:8px;font-weight:700;color:#106153}.resident-names{list-style:none;margin:4px 0 8px;padding:0}.resident-names li{padding:3px 0;overflow-wrap:anywhere}.resident-names li+li{border-top:1px solid #edf2ef}
+</style>
 <header><a href="./">← Harbour</a><h1>Canterbury offline map</h1><small>Rangiora · Kaiapoi · Woodend · Christchurch</small>
 <div id="controls"><button id="download">Download for offline</button><button id="plus">＋</button><button id="minus">−</button><button id="reset">Fit region</button></div><div id="status" role="status">Loading map…</div></header>
 <canvas id="map" aria-label="Canterbury road map"></canvas>
-<section id="familyList" style="padding:12px 16px"><h2 style="font-size:19px;margin:0 0 8px">Family places</h2><div id="places"></div></section>
+<section id="familyList" style="padding:12px 16px"><h2 style="font-size:19px;margin:0 0 8px">Households</h2><div id="places"></div></section>
 <footer><small>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Data via <a href="https://www.geofabrik.de/">Geofabrik</a>. Drag to pan, pinch or use + and − to zoom. Road closures and routing require separate information.</small><button id="gps">Show my GPS position</button></footer>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),status=document.getElementById('status')
@@ -11,6 +12,36 @@ const X=81,Y=111,origin=[172.63,-43.455]
 let roads=[],coverage=null,cx=origin[0]*X,cy=-origin[1]*Y,scale=1,w=1,h=1,gps=null
 let towns=[['Rangiora',172.595,-43.304],['Woodend',172.665,-43.291],['Kaiapoi',172.656,-43.383],['Christchurch',172.636,-43.532],['Riccarton',172.603,-43.532],['Belfast',172.612,-43.456],['Rolleston',172.382,-43.59],['Lincoln',172.487,-43.646]]
 const px=lon=>w/2+(lon*X-cx)*scale,py=lat=>h/2+(-lat*Y-cy)*scale
+function readPeople(){try{return JSON.parse(localStorage.harbourNZ||'{}').names||[]}catch{return []}}
+function normalized(value){
+ return String(value??'').toLowerCase().trim().replace(/\./g,'').replace(/\s+/g,' ')
+ .replace(/\bst\b/g,'street').replace(/\brd\b/g,'road').replace(/\bave\b/g,'avenue').replace(/\bpl\b/g,'place').replace(/\bdr\b/g,'drive').replace(/\bct\b/g,'court').replace(/\bcres\b/g,'crescent').replace(/\bln\b/g,'lane').replace(/\bnz\b/g,'new zealand')
+}
+function samePoint(a,b){return validCoords(a)&&validCoords(b)&&Math.abs(+a[7]-+b[7])<=.00002&&Math.abs(+a[8]-+b[8])<=.00002}
+function sameAddress(a,b){
+ let street=normalized(a[2]);if(!street||street!==normalized(b[2]))return false
+ if([3,4,5,6].some(i=>normalized(a[i])&&normalized(b[i])&&normalized(a[i])!==normalized(b[i])))return false
+ let hasLocality=[3,4,5].some(i=>normalized(a[i])&&normalized(a[i])===normalized(b[i]))
+ if(!hasLocality&&validCoords(a)&&validCoords(b)&&(Math.abs(+a[7]-+b[7])>.004||Math.abs(+a[8]-+b[8])>.006))return false
+ return true
+}
+function households(people){
+ let groups=[]
+ for(let p of people){
+  let g=groups.find(g=>{let addressed=g.members.filter(m=>normalized(m[2]));return normalized(p[2])&&addressed.length?addressed.every(m=>sameAddress(m,p)):g.members.some(m=>samePoint(m,p))})
+  if(!g){g={members:[],point:null,address:null};groups.push(g)}
+  g.members.push(p)
+  if(validCoords(p)&&(!g.point||(coverage&&inCoverage(p)&&!inCoverage(g.point))))g.point=p
+  if(!g.address||p.slice(2,7).filter(Boolean).length>g.address.slice(2,7).filter(Boolean).length)g.address=p
+ }
+ return groups
+}
+function mapPins(groups){
+ let pins=[]
+ for(let g of groups){if(!g.point)continue;let existing=pins.find(pin=>samePoint(pin.point,g.point));if(existing)existing.groups.push(g);else pins.push({point:g.point,groups:[g]})}
+ return pins.map(pin=>({...pin,names:pin.groups.flatMap(g=>g.members.map(m=>String(m[0]||'Unnamed contact')))}))
+}
+let selectedPoint=null,hitPins=[]
 let frame=0;function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})}
 function paint(){
  ctx.clearRect(0,0,w,h);ctx.fillStyle='#e9eddf';ctx.fillRect(0,0,w,h)
@@ -54,15 +85,37 @@ function paint(){
   }
   if(best&&length>20)labels.push({name,x:best[0],y:best[1],length,priority:main?0:type==='tertiary'?1:2})
  }
- // Reserve space for pins and town names before placing street labels.
- let people=[];try{people=JSON.parse(localStorage.harbourNZ||'{}').names||[]}catch{}
- function pin(n,lon,lat,color){
-  let x=px(lon),y=py(lat);if(x<0||x>w||y<0||y>h)return
-  ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
-  let font='bold 13px system-ui';if(!label(n,x+10,y-8,font,'#102f39'))label(n,Math.max(4,x-ctx.measureText(n).width-12),y+20,font,'#102f39')
+ // One pin per household location; reserve and place its full resident labels first.
+ hitPins=[]
+ let pins=mapPins(households(readPeople())).map(p=>({...p,x:px(+p.point[8]),y:py(+p.point[7]),selected:!!selectedPoint&&samePoint(p.point,selectedPoint)})).filter(p=>p.x>=0&&p.x<=w&&p.y>=0&&p.y<=h)
+ pins.sort((a,b)=>Number(b.selected)-Number(a.selected))
+ function dot(x,y,n,selected){
+  let radius=n>1?12:8
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=selected?'#0b4e40':'#14725d';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2.5;ctx.stroke()
+  if(n>1){ctx.font='bold 11px system-ui';ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(n),x,y+.5);ctx.textAlign='start';ctx.textBaseline='alphabetic'}
+  occupied.push([x-radius-2,y-radius-2,x+radius+2,y+radius+2]);return radius
  }
- for(let p of people)if(validCoords(p))pin(p[0],+p[8],+p[7],'#14725d')
- if(gps)pin('You',gps[0],gps[1],'#286ac4')
+ for(let p of pins){p.radius=dot(p.x,p.y,p.names.length,p.selected);hitPins.push({x:p.x,y:p.y,r:p.radius,point:p.point,names:p.names})}
+ function trimName(n,max){if(ctx.measureText(n).width<=max)return n;let s=n;while(s.length>1&&ctx.measureText(s+'…').width>max)s=s.slice(0,-1);return s+'…'}
+ for(let [i,p] of pins.entries()){
+  ctx.font='600 13px system-ui'
+  let limit=Math.max(1,Math.min(p.names.length,Math.floor((h-44)/18))),visible=p.names.slice(0,limit)
+  if(limit<p.names.length)visible.push('+'+(p.names.length-limit)+' more (see household)')
+  let maxWidth=Math.max(65,Math.min(260,w-30)),lines=visible.map(n=>trimName(n,maxWidth-20))
+  let width=Math.min(maxWidth,Math.max(...lines.map(n=>ctx.measureText(n).width))+20),height=lines.length*18+12,r=p.radius+7
+  let candidates=[[p.x+r,p.y-height/2],[p.x-r-width,p.y-height/2],[p.x-width/2,p.y-r-height],[p.x-width/2,p.y+r],[p.x+r,p.y-r-height],[p.x-r-width,p.y+r]].map(([x,y])=>[Math.max(5,Math.min(w-width-5,x)),Math.max(5,Math.min(h-height-5,y))])
+  let tag=null
+  for(let [left,top] of candidates){if(boxFree(left,top+height,width,height)){tag=[left,top];break}}
+  if(!tag&&p.selected){let left=Math.max(5,Math.min(w-width-5,p.x+r)),top=Math.max(5,Math.min(h-height-5,p.y+r));if(boxFree(left,top+height,width,height))tag=[left,top]}
+  if(!tag)continue
+  let [left,top]=tag
+  ctx.beginPath();if(ctx.roundRect)ctx.roundRect(left,top,width,height,8);else ctx.rect(left,top,width,height);ctx.fillStyle='#ffffff';ctx.fill();ctx.strokeStyle=p.selected?'#14725d':'#b6cfc3';ctx.lineWidth=p.selected?2:1;ctx.stroke()
+  ctx.fillStyle='#102f39';ctx.font='600 13px system-ui';lines.forEach((n,j)=>ctx.fillText(n,left+10,top+19+j*18))
+  hitPins[i].tag=[left,top,left+width,top+height]
+ }
+ if(gps){
+  let x=px(gps[0]),y=py(gps[1]);if(x>=0&&x<=w&&y>=0&&y<=h){ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fillStyle='#286ac4';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();label('You',x+10,y-8,'bold 13px system-ui','#102f39')}
+ }
  for(let [n,lon,lat] of towns)label(n,px(lon),py(lat),'600 15px system-ui','#193c34')
  labels.sort((a,b)=>a.priority-b.priority||b.length-a.length)
  for(let l of labels){
@@ -74,42 +127,45 @@ function paint(){
 }
 function validCoords(p){return p[7]!=null&&p[8]!=null&&String(p[7]).trim()!==''&&String(p[8]).trim()!==''&&Number.isFinite(+p[7])&&Number.isFinite(+p[8])&&Math.abs(+p[7])<=90&&Math.abs(+p[8])<=180}
 function inCoverage(p){return coverage&&+p[8]>=coverage[0]&&+p[8]<=coverage[2]&&+p[7]>=coverage[1]&&+p[7]<=coverage[3]}
-function showPersonPin(p){
+function showPersonPin(p,names){
  if(!validCoords(p)){status.textContent='Check and save both coordinates in My People.';return}
  if(!coverage){status.textContent='Street map is not loaded yet. Connect or download the map.';return}
  if(!inCoverage(p)){
   status.textContent=+p[7]>0&&+p[8]>165?'Pin is outside Canterbury. New Zealand latitude must be negative (e.g. -43.5). Check the contact coordinates.':'Pin is outside the downloaded Canterbury street map. Check coordinates or use a map covering that region.'
   document.getElementById('status').scrollIntoView({behavior:'smooth',block:'nearest'});return
  }
- cx=+p[8]*X;cy=-p[7]*Y;scale=180;draw();status.textContent='Showing saved pin: '+String(p[0]);canvas.scrollIntoView({behavior:'smooth',block:'center'})
+ selectedPoint=p;cx=+p[8]*X;cy=-p[7]*Y;scale=180;draw();status.textContent='Showing household: '+(names||[p[0]]).join(', ');canvas.scrollIntoView({behavior:'smooth',block:'center'})
 }
-function fit(){cx=172.64*X;cy=43.46*Y;scale=Math.min(w/(.32*X),h/(.45*Y));draw()}
+function fit(){selectedPoint=null;cx=172.64*X;cy=43.46*Y;scale=Math.min(w/(.32*X),h/(.45*Y));draw()}
 function resize(){let r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;w=r.width;h=r.height;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);fit()}
 function zoom(f,x=w/2,y=h/2){let next=Math.max(1,Math.min(4000,scale*f));cx+=(x-w/2)/scale-(x-w/2)/next;cy+=(y-h/2)/scale-(y-h/2)/next;scale=next;draw()}
 document.getElementById('plus').onclick=()=>zoom(1.6);document.getElementById('minus').onclick=()=>zoom(1/1.6);document.getElementById('reset').onclick=fit
-let pointers=new Map(),dist=0
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);dist=0}
-canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let old=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
+let pointers=new Map(),dist=0,tap=null
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);dist=0;tap=pointers.size===1?[e.clientX,e.clientY,e.pointerId]:null}
+canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>7)tap=null;let old=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
  if(pointers.size===1){cx-=(e.clientX-old[0])/scale;cy-=(e.clientY-old[1])/scale;draw()}
  else if(pointers.size===2){let [a,b]=[...pointers.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),r=canvas.getBoundingClientRect();if(dist&&d)zoom(d/dist,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);dist=d}}
-canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);dist=0}
+canvas.onpointerup=e=>{if(tap&&tap[2]===e.pointerId&&pointers.size===1){let r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hp=hitPins.find(p=>Math.hypot(x-p.x,y-p.y)<=p.r+8||(p.tag&&x>=p.tag[0]&&x<=p.tag[2]&&y>=p.tag[1]&&y<=p.tag[3]));if(hp){selectedPoint=hp.point;status.textContent='Household: '+hp.names.join(', ');draw()}}tap=null;pointers.delete(e.pointerId);dist=0};canvas.onpointercancel=e=>{tap=null;pointers.delete(e.pointerId);dist=0}
 canvas.onwheel=e=>{e.preventDefault();let r=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.3:1/1.3,e.clientX-r.left,e.clientY-r.top)}
 document.getElementById('gps').onclick=()=>{if(!navigator.geolocation)return;status.textContent='Requesting location…';navigator.geolocation.getCurrentPosition(p=>{gps=[p.coords.longitude,p.coords.latitude];cx=gps[0]*X;cy=-gps[1]*Y;scale=Math.max(scale,40);draw();status.textContent='GPS position shown.'},()=>status.textContent='Location unavailable or permission denied.',{timeout:15000})}
 async function load(){try{let c=await caches.open('harbour-map-v1'),r=await c.match('./canterbury-roads.json')||await fetch('./canterbury-roads.json');if(!r.ok)throw Error();let data=await r.json();roads=data.roads.map(r=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(let [x,y] of r[2]){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}r.push([a,b,c,d]);return r});coverage=roads.reduce((acc,r)=>[Math.min(acc[0],r[3][0]),Math.min(acc[1],r[3][1]),Math.max(acc[2],r[3][2]),Math.max(acc[3],r[3][3])],[Infinity,Infinity,-Infinity,-Infinity]);if(!roads.length)coverage=null;status.textContent='Map loaded · '+roads.length+' roads';draw();listPlaces()}catch{status.textContent='Map unavailable. Connect to download the regional data.'}}
 document.getElementById('download').onclick=async()=>{try{let c=await caches.open('harbour-map-v1');await c.addAll(['./map.html','./canterbury-roads.json']);status.textContent='Offline map saved on this device.'}catch{status.textContent='Download failed. Check your connection and storage.'}}
 if(new URLSearchParams(location.search).has('embed')){document.querySelector('header a').hidden=true;document.querySelector('header h1').textContent='Family street map';canvas.style.height='48vh'}
 window.addEventListener('storage',()=>{draw();listPlaces()});function listPlaces(){
- let box=document.getElementById('places'),people=[]
- try{people=JSON.parse(localStorage.harbourNZ||'{}').names||[]}catch{}
+ let box=document.getElementById('places'),groups=households(readPeople())
  box.replaceChildren()
- if(!people.length){box.textContent='Add contacts in My People to see their addresses here.';return}
- for(let p of people){
- let card=document.createElement('article');card.style.cssText='background:white;border:1px solid #d4e0dc;border-radius:12px;padding:12px;margin:8px 0'
- let name=document.createElement('strong');name.textContent=p[0];card.append(name)
- let addr=document.createElement('div');addr.textContent=p.slice(2,7).filter(Boolean).join(', ')||'No address saved';card.append(addr)
- if(validCoords(p)){
- let b=document.createElement('button');b.textContent='Show pin';b.onclick=()=>showPersonPin(p);card.append(b);if(coverage&&!inCoverage(p)){let note=document.createElement('small');note.textContent=+p[7]>0&&+p[8]>165?'Outside Canterbury: check that latitude is negative.':'Outside the downloaded Canterbury street map.';card.append(note)}
- }else{let note=document.createElement('small');note.textContent='Add coordinates in My People to show a pin.';card.append(note)}
+ if(!groups.length){box.textContent='Add contacts in My People to see their households here.';return}
+ for(let g of groups){
+ let card=document.createElement('article');card.className='household-card'
+ let addr=document.createElement('strong');addr.textContent=g.address?.slice(2,7).filter(Boolean).join(', ')||'No address saved';card.append(addr)
+ let count=document.createElement('small');count.className='residents-label';count.textContent=g.members.length===1?'1 resident':g.members.length+' residents';card.append(count)
+ let names=document.createElement('ul');names.className='resident-names'
+ for(let p of g.members){let li=document.createElement('li');li.textContent=p[0];names.append(li)}card.append(names)
+ if(g.point){
+ let p=g.point,b=document.createElement('button');b.textContent='Show pin';b.onclick=()=>showPersonPin(p,g.members.map(m=>m[0]));card.append(b)
+ if(coverage&&!inCoverage(p)){let note=document.createElement('small');note.textContent=+p[7]>0&&+p[8]>165?'Outside Canterbury: check that latitude is negative.':'Outside the downloaded Canterbury street map.';card.append(note)}
+ if(g.members.some(m=>validCoords(m)&&(Math.abs(+m[7]-+p[7])>.001||Math.abs(+m[8]-+p[8])>.0015))){let note=document.createElement('small');note.textContent='Residents have different saved coordinates. Showing the first valid household location.';card.append(note)}
+ }else{let note=document.createElement('small');note.textContent='Add coordinates for any resident in My People to show this household pin.';card.append(note)}
  box.append(card)
  }
 }
