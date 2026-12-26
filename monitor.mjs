@@ -1,0 +1,49 @@
+import {execFileSync} from 'node:child_process'
+import {readFileSync} from 'node:fs'
+const gh=(...args)=>execFileSync('gh',args,{encoding:'utf8'})
+const path='repos/'+process.env.GITHUB_REPOSITORY+'/contents/bulletins.json'
+let old={}
+try{old=JSON.parse(readFileSync('bulletins.json','utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+const clean=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim().slice(0,220)
+const sources=[
+['Civil Defence','https://alerthub.civildefence.govt.nz/rss/pwp'],
+['MetService','https://alerts.metservice.com/cap/rss'],
+['NCSC','https://www.ncsc.govt.nz/alerts/'],
+['GeoNet','https://api.geonet.org.nz/quake?MMI=3']]
+const changes=[]
+const groups=await Promise.all(sources.map(async ([name,url])=>{
+ const prev=old.groups?.find(g=>g.name===name)
+ try{
+ let res=await fetch(url,{signal:AbortSignal.timeout(18000)})
+ if(!res.ok)throw Error(res.status)
+ let s=await res.text(),items=[]
+ if(name==='GeoNet'){
+ for(let {properties:p,geometry:g} of JSON.parse(s).features){
+ let [lon,lat]=g.coordinates
+ if(Date.now()-Date.parse(p.time)<86400000 && (p.magnitude>=5||Math.hypot((lat+43.53)*111,(lon-172.63)*81)<150)){
+ items.push({id:p.publicID,title:'M'+p.magnitude.toFixed(1)+' · '+p.locality,date:p.time,notify:p.magnitude>=5})
+ }}
+ }else if(name==='NCSC'){
+ for(let m of s.matchAll(/<a\b[^>]*href=["'](?:https:\/\/www\.ncsc\.govt\.nz)?(\/alerts\/[a-z0-9-]+\/?)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+ if(!items.some(i=>i.id===m[1]))items.push({id:m[1],title:clean(m[2])||m[1].split('/')[2].replaceAll('-',' ')})
+ }
+ if(!items.length)throw Error('No alert links')
+ items=items.slice(0,6)
+ }else{
+ if(!/<\/(rss|feed)>/i.test(s))throw Error('Feed format')
+ for(let m of s.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)){
+ let field=k=>clean(m[2].match(new RegExp('<'+k+'[^>]*>([\\s\\S]*?)</'+k+'>','i'))?.[1]||'')
+ let title=field('title'),date=field('pubDate')||field('updated')
+ if(!title)throw Error('Missing title')
+ items.push({title,date,id:field('guid')||field('id')||title+date,notify:!/\b(test|exercise|no current|no active)\b/i.test(title)})
+ }}
+ console.log(name,items.length)
+ const seen=new Set(prev?.seen||[])
+ if(prev?.ok)for(let i of items)if(!seen.has(i.id)&&i.notify!==false)changes.push(name)
+ return {name,items,ok:true,seen:[...new Set([...items.map(i=>i.id),...seen])].slice(0,300)}
+ }catch(e){console.log(name,String(e));return {name,ok:false,items:[],seen:prev?.seen||[]}}
+}))
+const data=JSON.stringify({time:new Date(),groups})
+const args=old.time?['-f','sha='+gh('api',path,'--jq','.sha').trim()]:[]
+gh('api',path,'-X','PUT','-f','message=Refresh public NZ bulletins','-f','content='+Buffer.from(data).toString('base64'),...args)
+if(changes.length)gh('issue','comment','1','--body','New bulletin activity from '+[...new Set(changes)].join(', ')+'. [Check the planner and official sources](https://madkeewee.github.io/disaster-planner/). Updates can include cancellations. This is an automated notice.')
