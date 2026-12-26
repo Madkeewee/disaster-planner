@@ -1,0 +1,20 @@
+name: NZ bulletin checks
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  push:
+    paths: ['monitor.mjs', '.github/workflows/check.yml']
+permissions:
+  contents: write
+  issues: write
+concurrency: nz-monitor
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - run: node monitor.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
