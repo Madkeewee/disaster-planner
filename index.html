@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en-NZ"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Harbour • NZ Disaster Planner</title><meta name="theme-color" content="#102f39"><meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:760px;background:#f1f5f4;color:#102f39;font:16px/1.5 system-ui;padding:0 16px calc(105px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+header,.row,nav{display:flex;align-items:center;gap:10px;justify-content:space-between}header{padding:18px 0;font-weight:800;font-size:22px;letter-spacing:-1px}img{width:37px}header a{margin-left:auto;color:#ab2835;background:#ffe6e3}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(28px,6vw,40px);line-height:1.18;letter-spacing:-1.3px}h2{font-size:20px;margin-top:20px;letter-spacing:-.5px}
+article,details,.hero,form{background:white;border:1px solid #dae5e2;border-radius:18px;padding:16px;margin-bottom:12px}summary,label{cursor:pointer;font-weight:650}summary{padding:3px 0}details p{margin:12px 0 0}.hero{position:relative;isolation:isolate;overflow:hidden;background:#102f39;color:white;padding:22px;border:0}.hero svg{position:absolute;bottom:0;right:0;width:100%;z-index:-1;opacity:.42}
+small{font-size:13px;color:#49646a;display:block}.hero small{color:#aff6d7;letter-spacing:1.6px;font-weight:bold;margin-bottom:10px;font-size:11px}.hero p{max-width:420px}
+button,a{display:inline-flex;justify-content:center;align-items:center;font:650 15px/1.3 system-ui;cursor:pointer;border:none;border-radius:12px;color:#106153;background:#e0f4ec;min-height:44px;padding:10px 13px;text-decoration:none}
+button:hover,a:hover{filter:brightness(.94)}.primary{background:#a7f0d2;color:#102f39}.hero button{margin:5px 5px 0 0}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,760px);background:white;border-top:1px solid #dce6e4;padding:8px 6px calc(8px + env(safe-area-inset-bottom));gap:1px;z-index:2}nav button{background:white;flex:1;padding:7px 1px;font-size:12px;display:grid;gap:4px;color:#50696c}nav svg{width:23px;margin:auto}nav .on{background:#102f39;color:#aff6d7}
+input,textarea{font:inherit;background:#f6f9f8;border:1px solid #bccfcb;border-radius:10px;padding:11px;width:100%;margin:5px 0 14px}input[type=checkbox]{accent-color:#126755;width:22px;height:22px;flex:none;margin:0}.task{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid #e1eae7;font-weight:500}.task:has(:checked){color:#5c7572;text-decoration:line-through}
+progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;padding:12px;border-radius:12px;margin-bottom:12px}li{margin:10px 0}ul{padding-left:20px}.links a{display:flex;justify-content:space-between;margin:6px 0}.links a:after{content:'↗'}#toast:not(:empty){position:fixed;top:8px;left:5%;width:90%;padding:14px;z-index:4;background:#fff0d2;border-radius:14px}
+@media print{nav,button,header,#toast{display:none}section[hidden]{display:block}#home,#alerts{display:none!important}article{break-inside:avoid}textarea{height:auto;field-sizing:content}}
+</style>
+<header><img src="icon.svg" alt="">Harbour<a href="tel:111">Emergency 111</a></header>
+<div id="toast" role="status"></div><div id="storage"></div>
+<section id="home">
+<div class="hero"><svg viewBox="0 0 500 160"><circle cx="418" cy="60" r="33" fill="#ffd790"/><path fill="#529b94" d="M30 160L209 98L263 119L370 43L438 109L500 63V160"/><path fill="#28817f" d="M170 160L335 97L393 126L500 80V160"/><path fill="#66cdb6" d="M0 146Q120 128 245 145T500 133V160H0"/></svg>
+<small>CHRISTCHURCH  /  AOTEAROA NZ</small><h1>Household readiness</h1><p id="score"></p>
+<button class="primary" onclick="show(2)">Open checklist →</button><button onclick="show(4)">Check in</button></div>
+<div class="row"><h2>NZ bulletins</h2><button onclick="show(1)">All sources →</button></div><article id="brief">Checking sources…</article>
+<h2>What’s happening?</h2><div id="guide"></div>
+<details><summary>Install, share &amp; update</summary><p>Android Chrome ⋮ → Add to Home screen. On iPhone use Safari → Share → Add to Home Screen. Open the installed app online once before filling it out. Reopen online for updates.</p><p id="offline">Offline copy pending</p><button onclick="share(location.origin+location.pathname)">Share site only</button> <button onclick="location.reload()">Reload</button></details>
+</section>
+<section hidden id="alerts"><div class="row"><h1>NZ bulletins</h1><button onclick="refresh()">Refresh</button></div>
+<p>Reports can include past events, tests and cancellations. Open the source for current instructions. Missing reports never mean all clear.</p>
+<details><summary>Get phone notifications</summary><p>Sign in to GitHub, open the thread below and select Subscribe. Enable email for subscribed activity in GitHub settings and phone alerts in your mail app. The thread is public. Keep family details out.</p><p>New Civil Defence, weather and NCSC entries and selected M5+ quakes may trigger notices. Checks target every 15 minutes and can be delayed or missed. No direct web push. Keep official alerts enabled.</p><div class="links"><a href="https://github.com/Madkeewee/disaster-planner/issues/1">Subscribe on GitHub</a><a href="https://github.com/settings/notifications">Notification settings</a><a href="https://www.geonet.org.nz/contact">GeoNet phone app</a></div></details>
+<div id="feeds"></div><h2>Check directly</h2><div class="links" id="links"></div></section>
+<section hidden id="kit"><h1>My checklist</h1><p id="total"></p><progress id="meter"></progress>
+<article><label>People at home<input type="number" min="1" max="99" id="people"></label><b id="water"></b><small>Three-day household storage minimum. Allow extra for pets and individual needs.</small></article>
+<div id="tasks"></div><form id="add"><input required placeholder="Custom supply or task" aria-label="Extra task" maxlength="120"><button>Add item</button></form></section>
+<section hidden id="plan"><h1>Household plan</h1><p>Agree on this together. Keep a paper copy somewhere accessible.</p><article id="fields"></article><button onclick="print()">Print household details</button> <button id="sharePlan">Share written plan</button></section>
+<section hidden id="contacts"><h1>My people</h1><p>Choose a person to call or text. Review the message before sending.</p><div id="list"></div>
+<form id="person"><label>Name or role<input required maxlength="60"></label><label>Phone<input type="tel" required pattern="[+0-9 ()\-]{3,25}"></label><button>Save contact</button> <button type="reset">Cancel</button></form>
+<h2>Essential numbers</h2><div class="links"><a href="tel:111">Police, fire, ambulance · 111</a><a href="tel:08003639898">Orion faults · 0800 363 9898</a></div></section>
+<small style="margin-top:20px">Private entries stay in this browser unless you share them. Clearing site data can erase them. Avoid passwords, account numbers and sensitive records.</small><nav></nav>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let data={names:[],done:[],extra:[],notes:{},people:1},editing=-1
+function save(){try{localStorage.harbourNZ=JSON.stringify(data)}catch{$('storage').textContent='Storage blocked. Changes will be lost.'}}
+try{Object.assign(data,JSON.parse(localStorage.harbourNZ||'{}'))}catch{}
+if(location.hash.startsWith('#family=')){
+ let names=new URLSearchParams(location.hash.slice(1)).get('family').split(',').slice(0,10)
+ for(let n of names)if(n&&!data.names.some(x=>x[0]===n))data.names.push([n.slice(0,60),''])
+ save();history.replaceState(null,'',location.pathname)
+}
+async function share(text){try{if(navigator.share)return await navigator.share({text});await navigator.clipboard.writeText(text);alert('Copied')}catch(e){if(e.name!=='AbortError')prompt('Copy this text',text)}}
+let tabs=['Home','Alerts','Checklist','Plan','People']
+document.querySelector('nav').innerHTML=['M3 11L12 3L21 11V21H15V14H9V21H3Z','M3 17H21L19 14V10A7 7 0 0 0 5 10V14ZM10 21H14','M3 6L5 8L9 3M12 6H22M3 16L5 18L9 13M12 16H22','M4 3H20V21H4ZM8 8H16M8 12H16M8 16H13','M12 7A4 4 0 1 1 11.99 7M4 22A8 6 0 0 1 20 22'].map((d,i)=>'<button onclick="show('+i+')"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"><path d="'+d+'"/></svg>'+tabs[i]+'</button>').join('')
+function show(i){document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j);document.querySelectorAll('nav button').forEach((b,j)=>b.className=i===j?'on':'');scrollTo(0,0)}
+show(0)
+const guide={
+'Earthquake':'Drop, cover and hold until shaking stops. Protect your head and neck. Expect aftershocks. Near the coast, follow the tsunami steps immediately after long or strong shaking.',
+'Tsunami near the coast':'If shaking lasts over a minute or makes standing difficult, move to high ground or as far inland as possible as soon as shaking stops. Go on foot if possible. Do not wait for an alert or go to the meeting point in a hazard zone. Stay away until authorities give the all-clear.',
+'Wildfire or smoke':'If you see smoke or flames and feel unsafe, leave immediately. Call 111 if threatened or unable to evacuate. Follow local smoke and evacuation advice.',
+'Flood or severe storm':'Move to higher ground if flooding threatens. Never walk or drive through floodwater. Stay away from windows in strong winds and follow evacuation instructions.',
+'Power or mobile outage':'Use your torch and radio. Keep away from fallen wires. Never run generators or barbecues indoors. Switch to your agreed medical power plan. If life is at risk call 111. Try a short text if calls fail.',
+'Cyberattack, scam or bank outage':'Stop contact. Do not follow message links or give codes. Call the bank using the number on your card immediately if money or credentials are at risk. Use a trusted device to secure email and affected accounts. Report to Own Your Online. For a service outage, verify directly with the provider and use backup payment.',
+'Evacuating without a car':'Follow official routes. Use your walking plan or agreed lift if safe. Take the grab bag if within reach. Leave without delaying for belongings. If trapped or in immediate danger call 111. Check in once safe.'}
+$('guide').innerHTML=Object.entries(guide).map(([k,v])=>'<details><summary>'+k+'</summary><p>'+v+'</p></details>').join('')
+const groups={
+'Water & food':['Store the water target above','Three days or more of no-cook food for everyone','Manual can opener and utensils','Pet food, water and carrier if needed'],
+'Health & hygiene':['First aid kit and hand sanitiser','Review medication supply and storage with pharmacist','Backup medical equipment, batteries and written care plan','Toilet paper, heavy bags and hygiene supplies'],
+'Light & communications':['Torch and spare batteries','Battery radio tested','Power banks charged and cables packed','Printed contact list and local map'],
+'Grab bag & transport':['Warm clothes, raincoat and sturdy shoes','Water, snacks, medicines and spare keys','Agree on two exits and practise a walking route','Arrange backup ride and help for anyone needing it'],
+'Money & digital safety':['Small cash reserve and backup payment','Secure copies of documents and recovery codes offline','Unique passwords and two-step verification on email and banking','Test file backups and update devices','Agree on a family call-back rule for urgent money requests']}
+function stats(){
+ let all=[...Object.values(groups).flat(),...data.extra],n=all.filter(t=>data.done.includes(t)).length
+ $('meter').max=all.length;$('meter').value=n
+ $('score').textContent=$('total').textContent=n+' of '+all.length+' tasks complete'
+ $('water').textContent='Store at least '+data.people*9+' litres of water'
+ save()
+}
+$('people').value=data.people
+$('people').onchange=e=>{data.people=Math.min(99,Math.max(1,Math.round(+e.target.value)||1));e.target.value=data.people;stats()}
+function kit(){
+ $('tasks').replaceChildren()
+ for(let [k,v] of Object.entries({...groups,'My extras':data.extra})){
+ if(!v.length)continue
+ let a=document.createElement('article');a.innerHTML='<b>'+k+'</b>'
+ v.forEach(t=>{
+ let l=document.createElement('label'),c=document.createElement('input');l.className='task';c.type='checkbox';c.checked=data.done.includes(t)
+ c.onchange=()=>{data.done=data.done.filter(x=>x!==t);if(c.checked)data.done.push(t);stats()}
+ l.append(c,t);a.append(l)
+ if(v===data.extra){let b=document.createElement('button');b.textContent='Remove';b.onclick=()=>{data.extra=data.extra.filter(x=>x!==t);data.done=data.done.filter(x=>x!==t);kit()};a.append(b)}
+ });$('tasks').append(a)
+ }stats()
+}
+$('add').onsubmit=e=>{e.preventDefault();let x=e.target.elements[0],t=x.value.trim();if(t&&![...Object.values(groups).flat(),...data.extra].includes(t))data.extra.push(t);x.value='';kit()}
+kit()
+const fields=['Meeting place close to home','Backup place outside the area','Walking routes and hazards to avoid','Who can give us a lift?','Out-of-town contact and check-in times','Who checks on people and pets?','Grab bag and radio locations','Power, medicines and backup care arrangements','Next practice and supply review']
+for(let t of fields){let l=document.createElement('label'),x=document.createElement('textarea');x.rows=2;x.value=data.notes[t]||'';x.oninput=()=>{data.notes[t]=x.value;save()};l.append(t,x);$('fields').append(l)}
+$('sharePlan').onclick=()=>{let s=fields.filter(t=>data.notes[t]).map(t=>t+' — '+data.notes[t]).join('\n');if(!s)return alert('Fill in your plan first.');if(confirm('Share these private details only with trusted people?\n\n'+s))share(s)}
+let form=$('person')
+function contacts(){
+ $('list').innerHTML=data.names.map(([n,p],i)=>{
+ let tel=p.replace(/[^+0-9]/g,'')
+ return '<article><b>'+esc(n)+'</b><p>'+esc(p||'Add a number to call or text')+'</p>'+(tel?'<a href="tel:'+tel+'">Call</a> <a href="sms:'+tel+'?body=I%20am%20safe.%20Are%20you%20OK%3F">I’m safe</a> <a href="sms:'+tel+'">Text</a> ':'')+'<button onclick="edit('+i+')">Edit</button> <button onclick="removePerson('+i+')">Remove</button></article>'
+ }).join('');save()
+}
+function edit(i){editing=i;form.elements[0].value=data.names[i][0];form.elements[1].value=data.names[i][1];form.elements[0].focus()}
+function removePerson(i){if(confirm('Remove this contact?')){data.names.splice(i,1);form.reset();contacts()}}
+form.onreset=()=>editing=-1
+form.onsubmit=e=>{e.preventDefault();let n=form.elements[0].value.trim(),p=form.elements[1].value.trim();if(!n||!/^\+?\d{3,16}$/.test(p.replace(/[ ()-]/g,'')))return alert('Check name and phone number.');data.names[editing<0?data.names.length:editing]=[n,p];form.reset();contacts()}
+contacts()
+const sites={'Civil Defence':'www.civildefence.govt.nz/','MetService':'www.metservice.com/warnings/home','NCSC':'www.ncsc.govt.nz/alerts/','GeoNet':'www.geonet.org.nz/earthquake','Canterbury Civil Defence':'www.cdemcanterbury.govt.nz/','Christchurch City Council':'ccc.govt.nz/','Orion power outages':'www.oriongroup.co.nz/outages-and-support/outages','NZTA roads':'www.journeys.nzta.govt.nz/','Own Your Online':'www.ownyouronline.govt.nz/','NZSIS':'www.nzsis.govt.nz/','RNZ news':'www.rnz.co.nz/news','Get Ready supplies':'getready.govt.nz/prepared/household/supplies'}
+function link(k){return '<a target="_blank" rel="noopener" href="https://'+sites[k]+'">'+k+'</a>'}
+$('links').innerHTML=Object.keys(sites).map(link).join('')
+const fmt=d=>new Date(d).toLocaleString('en-NZ',{timeZone:'Pacific/Auckland',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
+let snapshot,loading=false
+try{snapshot=JSON.parse(localStorage.harbourReports)}catch{}
+function render(failed){
+ let status=(!snapshot||failed||Date.now()-Date.parse(snapshot.time)>3600000?'<div class="warn">Updates unavailable or delayed. Check official sources directly.</div>':'')+(snapshot?'<small>Last check · '+fmt(snapshot.time)+' NZ time</small>':'')
+ let summary='',cards=''
+ for(let g of snapshot?.groups||[]){
+ let items=g.items.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
+ let label=g.name==='GeoNet'?'Nearby or M5+ · last 24h · MMI 3+ feed':g.name==='NCSC'?'Latest cyber advisories':'NZ feed entries'
+ summary+='<div class="row" style="margin-top:10px">'+link(g.name)+'<b>'+(g.ok?items.length+' reports':'Unavailable')+'</b></div>'
+ cards+='<article><div class="row">'+link(g.name)+'<small>'+label+'</small></div>'+(!g.ok?'<p class="warn">Check failed</p>':!items.length?'<p>No matching entries returned.</p>':'<ul>'+items.map(i=>'<li>'+esc(i.title)+(Date.parse(i.date)?'<small>'+fmt(i.date)+' NZ</small>':'')+'</li>').join('')+'</ul>')+'</article>'
+ }
+ $('brief').innerHTML=status+(summary||link('Civil Defence'))+'<small>Counts include older notices. Check the source for active warnings.</small><button onclick="show(1)">Read reports & set up notifications →</button>'
+ $('feeds').innerHTML=status+cards
+}
+async function refresh(){
+ if(loading)return;loading=true
+ try{
+ let r=await fetch('https://raw.githubusercontent.com/Madkeewee/disaster-planner/main/bulletins.json',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+ if(!r.ok)throw Error()
+ let d=await r.json();if(!Array.isArray(d.groups))throw Error()
+ snapshot=d;try{localStorage.harbourReports=JSON.stringify(d)}catch{}render(false)
+ }catch{render(true)}finally{loading=false}
+}
+render(!navigator.onLine);refresh();setInterval(refresh,300000);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('offline').textContent='Offline copy installed. Live sources need internet.').catch(()=>$('offline').textContent='Offline copy unavailable.')
+</script></html>
