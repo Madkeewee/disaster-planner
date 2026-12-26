@@ -33,7 +33,8 @@ progress{width:100%;accent-color:#16735d}.warn{background:#fff0d2;color:#744007;
 <div id="tasks"></div><form id="add"><input required placeholder="Custom supply or task" aria-label="Extra task" maxlength="120"><button>Add item</button></form></section>
 <section hidden id="plan"><h1>Household plan</h1><p>Agree on this together. Keep a paper copy somewhere accessible.</p><article id="fields"></article><button onclick="print()">Print household details</button> <button id="sharePlan">Share written plan</button></section>
 <section hidden id="contacts"><h1>My people</h1><p>Choose a person to call or text. Review the message before sending.</p><div id="list"></div>
-<form id="person"><label>Name or role<input required maxlength="60"></label><label>Phone<input type="tel" required pattern="[+0-9 ()\-]{3,25}"></label><button>Save contact</button> <button type="reset">Cancel</button></form>
+<form id="person"><label>Name or role<input required maxlength="60"></label><label>Phone incl. area code<input type="tel" maxlength="25" placeholder="03 123 4567 or 021…"></label><label>Street address<input maxlength="120" placeholder="Street and unit"></label><label>Suburb<input maxlength="80"></label><label>City<input maxlength="80" placeholder="Christchurch"></label><label>Postcode<input maxlength="12"></label><label>Country<input maxlength="60" placeholder="New Zealand"></label><label>Latitude (optional)<input type="number" step="any" min="-90" max="90"></label><label>Longitude (optional)<input type="number" step="any" min="-180" max="180"></label><button>Save contact</button> <button type="reset">Cancel</button></form>
+<article><h2>People map</h2><p>Enter coordinates to show private pins on a local map. Coordinates can be copied from a map you already use.</p><button id="mapGo">Show pins</button><div id="mapResult" role="status"></div></article>
 <h2>Essential numbers</h2><div class="links"><a href="tel:111">Police, fire, ambulance · 111</a><a href="tel:08003639898">Orion faults · 0800 363 9898</a></div></section>
 <small style="margin-top:20px">Private entries stay in this browser unless you share them. Clearing site data can erase them. Avoid passwords, account numbers and sensitive records.</small><nav></nav>
 <script>
@@ -94,17 +95,33 @@ const fields=['Meeting place close to home','Backup place outside the area','Wal
 for(let t of fields){let l=document.createElement('label'),x=document.createElement('textarea');x.rows=2;x.value=data.notes[t]||'';x.oninput=()=>{data.notes[t]=x.value;save()};l.append(t,x);$('fields').append(l)}
 $('sharePlan').onclick=()=>{let s=fields.filter(t=>data.notes[t]).map(t=>t+' — '+data.notes[t]).join('\n');if(!s)return alert('Fill in your plan first.');if(confirm('Share these private details only with trusted people?\n\n'+s))share(s)}
 let form=$('person')
+const addressParts=parts=>parts.filter(Boolean).join(', ')
 function contacts(){
- $('list').innerHTML=data.names.map(([n,p],i)=>{
- let tel=p.replace(/[^+0-9]/g,'')
- return '<article><b>'+esc(n)+'</b><p>'+esc(p||'Add a number to call or text')+'</p>'+(tel?'<a href="tel:'+tel+'">Call</a> <a href="sms:'+tel+'?body=I%20am%20safe.%20Are%20you%20OK%3F">I’m safe</a> <a href="sms:'+tel+'">Text</a> ':'')+'<button onclick="edit('+i+')">Edit</button> <button onclick="removePerson('+i+')">Remove</button></article>'
- }).join('');save()
+ $('list').innerHTML=data.names.map(([n,p='',...addr],i)=>{
+ let tel=p.replace(/[^+0-9]/g,''),address=addressParts(addr.slice(0,5))
+ return '<article><b>'+esc(n)+'</b><p>'+esc(p||'Add a phone number')+'</p><p>'+esc(address||'Add a delivery address')+'</p>'+(tel?'<a href="tel:'+tel+'">Call</a> <a href="sms:'+tel+'?body=I%20am%20safe.%20Are%20you%20OK%3F">I’m safe</a> <a href="sms:'+tel+'">Text</a> ':'')+'<button onclick="edit('+i+')">Edit</button> <button onclick="removePerson('+i+')">Remove</button></article>'
+ }).join('');drawMap();save()
 }
-function edit(i){editing=i;form.elements[0].value=data.names[i][0];form.elements[1].value=data.names[i][1];form.elements[0].focus()}
+function edit(i){editing=i;Array.from(form.elements).slice(0,9).forEach((el,j)=>el.value=data.names[i][j]||'');form.elements[0].focus()}
 function removePerson(i){if(confirm('Remove this contact?')){data.names.splice(i,1);form.reset();contacts()}}
 form.onreset=()=>editing=-1
-form.onsubmit=e=>{e.preventDefault();let n=form.elements[0].value.trim(),p=form.elements[1].value.trim();if(!n||!/^\+?\d{3,16}$/.test(p.replace(/[ ()-]/g,'')))return alert('Check name and phone number.');data.names[editing<0?data.names.length:editing]=[n,p];form.reset();contacts()}
+form.onsubmit=e=>{e.preventDefault();let v=Array.from(form.elements).slice(0,9).map(el=>el.value.trim());if(!v[0]||(v[1]&&!/^\+?\d{3,16}$/.test(v[1].replace(/[ ()-]/g,''))))return alert('Check the phone number including area code.');data.names[editing<0?data.names.length:editing]=v;form.reset();contacts()}
 contacts()
+function drawMap(){
+ let rows=data.names.filter(r=>r[7]!==undefined&&r[7]!==''&&r[8]!==undefined&&r[8]!=='')
+ let box=$('mapResult');box.replaceChildren()
+ if(!rows.length){box.textContent='Enter latitude and longitude for a local pin map.';return}
+ let lat=rows.map(r=>+r[7]),lon=rows.map(r=>+r[8])
+ let lo=Math.min(...lon)-.02,hi=Math.max(...lon)+.02,la=Math.min(...lat)-.02,ha=Math.max(...lat)+.02
+ let svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 400 260');svg.style.cssText='width:100%;background:#e0f4ec;border-radius:12px'
+ for(let i=0;i<=8;i++){let line=document.createElementNS(svg.namespaceURI,'path');line.setAttribute('d','M'+i*50+' 0V260 M0 '+i*32.5+'H400');line.setAttribute('stroke','#b1d4c9');svg.append(line)}
+ for(let r of rows){let x=(+r[8]-lo)/(hi-lo)*360+20,y=(ha-+r[7])/(ha-la)*220+20
+ let c=document.createElementNS(svg.namespaceURI,'circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',7);c.setAttribute('fill','#106153');svg.append(c)
+ let t=document.createElementNS(svg.namespaceURI,'text');t.setAttribute('x',Math.min(x+9,300));t.setAttribute('y',y-9);t.setAttribute('font-size','12');t.textContent=r[0];svg.append(t)}
+ box.append(svg);let note=document.createElement('small');note.textContent='Relative positions · north up · no street basemap';box.append(note)
+}
+$('mapGo').onclick=drawMap
+drawMap()
 const sites={'Civil Defence':'www.civildefence.govt.nz/','MetService':'www.metservice.com/warnings/home','NCSC':'www.ncsc.govt.nz/alerts/','GeoNet':'www.geonet.org.nz/earthquake','Canterbury Civil Defence':'www.cdemcanterbury.govt.nz/','Christchurch City Council':'ccc.govt.nz/','Orion power outages':'www.oriongroup.co.nz/outages-and-support/outages','NZTA roads':'journeys.nzta.govt.nz/','Own Your Online':'www.ownyouronline.govt.nz/','NZSIS':'www.nzsis.govt.nz/','RNZ news':'www.rnz.co.nz/news','Get Ready supplies':'getready.govt.nz/prepared/household/supplies'}
 function link(k){return '<a target="_blank" rel="noopener" href="https://'+sites[k]+'">'+k+'</a>'}
 $('links').innerHTML=Object.keys(sites).map(link).join('')
