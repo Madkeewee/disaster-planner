@@ -1,1 +1,1 @@
-{"name":"Harbour • Disaster Planner NZ","short_name":"Harbour","start_url":"./","display":"standalone","background_color":"#f1f5f4","theme_color":"#102f39","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{"name":"Harbour - NZ Disaster Planner","short_name":"Harbour","start_url":"./","scope":"./","display":"standalone","background_color":"#f1f5f4","theme_color":"#102f39","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
